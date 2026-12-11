@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import javax.imageio.ImageIO;
@@ -40,21 +41,54 @@ class CatalogController {
     private static final String RECENT = "recentlyViewedCategory";
     private final Store store;
     private final Inventory inventory;
+    private final ModelAssets models;
     private final StoreSettings settings;
 
-    CatalogController(Store store, Inventory inventory, StoreSettings settings) {
+    CatalogController(Store store, Inventory inventory, StoreSettings settings, ModelAssets models) {
         this.store = store;
         this.inventory = inventory;
+        this.models = models;
         this.settings = settings;
     }
 
-    record Card(String id, String name, long price, String image, boolean soldOut) {}
+    record Card(String id, String name, long price, Long originalPrice, String image, boolean soldOut, String modelUrl) {}
+    record Filters(List<String> colors, List<String> sizes) {}
     record OptionView(String id, String color, String size, int available, boolean active) {}
     record Detail(Product product, List<OptionView> options) {}
-    record ProductEdit(Long version, String code, String name, String categoryId, String brand, List<String> keywords,
-                       long price, List<ProductImage> images, String description, String material, String care,
-                       String shippingInfo, String measurementMethod, List<Measurement> measurements,
-                       Boolean published, List<OptionEdit> options) {}
+    static class ProductEdit {
+        public Long version;
+        public String code;
+        public String name;
+        public String categoryId;
+        public String brand;
+        public List<String> keywords;
+        public long price;
+        public List<ProductImage> images;
+        public String description;
+        public String material;
+        public String care;
+        public String shippingInfo;
+        public String measurementMethod;
+        public List<Measurement> measurements;
+        public Boolean published;
+        public List<OptionEdit> options;
+        private Long originalPrice;
+        private String modelUrl;
+        private boolean originalPriceSpecified;
+        private boolean modelUrlSpecified;
+
+        @JsonSetter
+        public void setOriginalPrice(Long originalPrice) {
+            this.originalPrice = originalPrice;
+            originalPriceSpecified = true;
+        }
+
+        @JsonSetter
+        public void setModelUrl(String modelUrl) {
+            this.modelUrl = modelUrl;
+            modelUrlSpecified = true;
+        }
+    }
     record OptionEdit(String id, String code, String color, String size, Boolean active) {}
     record Adjustment(Integer delta, String reason, Long version) {}
     record CategoryInput(String id, String name) {}
@@ -155,15 +189,19 @@ class CatalogController {
         ordering.put("_id", 1);
         pipeline.add(stage("$facet", new Document("items", List.of(new Document("$sort", ordering),
                 new Document("$skip", (long) (page - 1) * pageSize), new Document("$limit", pageSize),
-                new Document("$project", new Document("name", 1).append("price", 1).append("images", 1).append("soldOut", 1))))
+                new Document("$project", new Document("name", 1).append("price", 1).append("images", 1)
+                        .append("soldOut", 1).append("originalPrice", 1).append("modelUrl", 1))))
                 .append("total", List.of(new Document("$count", "count")))));
         Document result = store.mongo.aggregate(Aggregation.newAggregation(pipeline), "products", Document.class)
                 .getUniqueMappedResult();
         if (result == null) return new CatalogResult(List.of(), page, pageSize, 0, false);
         List<Card> items = result.getList("items", Document.class).stream().map(item -> {
             List<Document> images = item.getList("images", Document.class, List.of());
+            Number originalPrice = item.get("originalPrice", Number.class);
             return new Card(item.getString("_id"), item.getString("name"), ((Number) item.get("price")).longValue(),
-                    images.isEmpty() ? "" : images.getFirst().getString("url"), item.getBoolean("soldOut"));
+                    originalPrice == null ? null : originalPrice.longValue(),
+                    images.isEmpty() ? "" : images.getFirst().getString("url"), item.getBoolean("soldOut"),
+                    item.getString("modelUrl"));
         }).toList();
         List<Document> totals = result.getList("total", Document.class);
         long total = totals.isEmpty() ? 0 : ((Number) totals.getFirst().get("count")).longValue();
@@ -204,6 +242,22 @@ class CatalogController {
 
     private AggregationOperation stage(String name, Document value) {
         return context -> new Document(name, value);
+    }
+
+    @GetMapping("/products/filters")
+    Filters filters() {
+        List<AggregationOperation> pipeline = List.of(
+                stage("$match", new Document("active", true)),
+                stage("$lookup", new Document("from", "products").append("localField", "productId")
+                        .append("foreignField", "_id").append("as", "product")),
+                stage("$match", new Document("product.published", true)),
+                stage("$group", new Document("_id", null).append("colors", new Document("$addToSet", "$color"))
+                        .append("sizes", new Document("$addToSet", "$size"))));
+        Document result = store.mongo.aggregate(Aggregation.newAggregation(pipeline), "product_options", Document.class)
+                .getUniqueMappedResult();
+        if (result == null) return new Filters(List.of(), List.of());
+        return new Filters(result.getList("colors", String.class).stream().sorted().toList(),
+                result.getList("sizes", String.class).stream().sorted().toList());
     }
 
     @GetMapping("/products/{id}")
@@ -249,7 +303,8 @@ class CatalogController {
                         .thenComparing(product -> units.getOrDefault(product.id, 0L), Comparator.reverseOrder())
                         .thenComparing(product -> product.createdAt, Comparator.reverseOrder()).thenComparing(product -> product.id))
                 .limit(settings.recommendationLimit()).map(product -> new Card(product.id, product.name, product.price,
-                        product.images.isEmpty() ? "" : product.images.getFirst().url(), false)).toList();
+                        product.originalPrice, product.images.isEmpty() ? "" : product.images.getFirst().url(),
+                        false, product.modelUrl)).toList();
     }
 
     @GetMapping("/admin/products")
@@ -297,29 +352,34 @@ class CatalogController {
     }
 
     private AdminProduct editProduct(String id, ProductEdit input, String actor) {
-        if (input.price() < 1 || input.price() > 100_000_000) throw invalid("INVALID_PRICE", "판매가를 확인해 주세요.");
+        if (input.price < 1 || input.price > 100_000_000) throw invalid("INVALID_PRICE", "판매가를 확인해 주세요.");
         return store.atomic(() -> {
             Product product = id == null ? new Product() : store.require(Product.class, id);
-            if (id != null && (input.version() == null || product.version != input.version())) {
+            if (id != null && (input.version == null || product.version != input.version)) {
                 throw conflict("VERSION_CONFLICT", "상품의 최신 정보를 다시 불러와 주세요.", product.version);
             }
             boolean wasPublished = product.published;
-            product.code = required(input.code(), 80, "상품 코드");
-            product.name = required(input.name(), 150, "상품명");
-            product.categoryId = store.require(Category.class, required(input.categoryId(), 80, "카테고리")).id;
-            product.brand = optional(input.brand(), 120, "브랜드");
-            product.keywords = input.keywords() == null ? List.of() : input.keywords().stream()
+            product.code = required(input.code, 80, "상품 코드");
+            product.name = required(input.name, 150, "상품명");
+            product.categoryId = store.require(Category.class, required(input.categoryId, 80, "카테고리")).id;
+            product.brand = optional(input.brand, 120, "브랜드");
+            product.keywords = input.keywords == null ? List.of() : input.keywords.stream()
                     .map(keyword -> required(keyword, 80, "검색 키워드")).distinct().limit(50).toList();
-            product.price = input.price();
-            product.images = input.images() == null ? List.of() : input.images().stream()
+            product.price = input.price;
+            if (input.originalPriceSpecified) product.originalPrice = input.originalPrice;
+            if (product.originalPrice != null && (product.originalPrice < product.price || product.originalPrice > 100_000_000)) {
+                throw invalid("INVALID_ORIGINAL_PRICE", "정가는 판매가 이상, 1억 원 이하여야 합니다.");
+            }
+            if (input.modelUrlSpecified) product.modelUrl = models.uploadedUrl(input.modelUrl);
+            product.images = input.images == null ? List.of() : input.images.stream()
                     .map(image -> new ProductImage(required(image.url(), 500, "상품 이미지"),
                             optional(image.wornSize(), 40, "착용 사이즈"))).limit(30).toList();
-            product.description = optional(input.description(), 12000, "상품 설명");
-            product.material = optional(input.material(), 2000, "소재");
-            product.care = optional(input.care(), 2000, "세탁 안내");
-            product.shippingInfo = optional(input.shippingInfo(), 4000, "배송 안내");
-            product.measurementMethod = optional(input.measurementMethod(), 2000, "실측 방법");
-            product.measurements = input.measurements() == null ? List.of() : List.copyOf(input.measurements());
+            product.description = optional(input.description, 12000, "상품 설명");
+            product.material = optional(input.material, 2000, "소재");
+            product.care = optional(input.care, 2000, "세탁 안내");
+            product.shippingInfo = optional(input.shippingInfo, 4000, "배송 안내");
+            product.measurementMethod = optional(input.measurementMethod, 2000, "실측 방법");
+            product.measurements = input.measurements == null ? List.of() : List.copyOf(input.measurements);
             for (Measurement measurement : product.measurements) {
                 required(measurement.size(), 50, "실측 사이즈");
                 if (measurement.dimensions() == null || measurement.dimensions().isEmpty()
@@ -327,12 +387,12 @@ class CatalogController {
                     throw invalid("INVALID_MEASUREMENT", "부위별 실측값을 확인해 주세요.");
                 }
             }
-            if (id != null && input.published() != null) product.published = input.published();
+            if (id != null && input.published != null) product.published = input.published;
             product.updatedAt = Instant.now();
             product.version++;
-            if (input.options() != null) {
-                if (input.options().size() > 200) throw invalid("TOO_MANY_OPTIONS", "옵션은 200개까지 등록할 수 있습니다.");
-                for (OptionEdit edit : input.options()) saveOption(product.id, edit);
+            if (input.options != null) {
+                if (input.options.size() > 200) throw invalid("TOO_MANY_OPTIONS", "옵션은 200개까지 등록할 수 있습니다.");
+                for (OptionEdit edit : input.options) saveOption(product.id, edit, wasPublished && product.published);
             }
             List<Option> options = options(product.id);
             if (product.published && (product.images.isEmpty() || product.description.isEmpty() ||
@@ -342,6 +402,9 @@ class CatalogController {
             }
             if (id == null) store.insert(product);
             else store.save(product);
+            if (!wasPublished && product.published) {
+                options.stream().filter(option -> option.available() > 0).forEach(inventory::queueRestock);
+            }
             if (wasPublished != product.published) {
                 store.audit("PRODUCT", product.id, actor, String.valueOf(wasPublished), String.valueOf(product.published), "", "");
             }
@@ -349,10 +412,11 @@ class CatalogController {
         });
     }
 
-    private void saveOption(String productId, OptionEdit edit) {
+    private void saveOption(String productId, OptionEdit edit, boolean publishedBeforeAndAfter) {
         boolean creating = edit.id() == null;
         Option option = creating ? new Option() : store.require(Option.class, edit.id());
         if (!creating && !productId.equals(option.productId)) throw missing();
+        int previousAvailable = option.available();
         String color = required(edit.color(), 50, "색상");
         String size = required(edit.size(), 50, "사이즈");
         if (!creating && (!color.equals(option.color) || !size.equals(option.size))) {
@@ -366,6 +430,9 @@ class CatalogController {
         option.version++;
         if (creating) store.insert(option);
         else store.save(option);
+        if (publishedBeforeAndAfter && previousAvailable == 0 && option.available() > 0) {
+            inventory.queueRestock(option);
+        }
     }
 
     @GetMapping("/admin/inventory")
@@ -416,6 +483,10 @@ class CatalogController {
     @PostMapping("/admin/images")
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, String> upload(@RequestParam MultipartFile file) throws IOException {
+        if (file.getSize() > 5 * 1024 * 1024) {
+            throw new ApiFailure(HttpStatus.PAYLOAD_TOO_LARGE, "IMAGE_TOO_LARGE",
+                    "이미지는 5MB까지 업로드할 수 있습니다.", null);
+        }
         String extension;
         try (var input = ImageIO.createImageInputStream(file.getInputStream())) {
             var readers = ImageIO.getImageReaders(input);

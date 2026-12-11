@@ -163,6 +163,7 @@ class CheckoutService {
                 return new StartResult(checkout, null, true);
             }
             if (quoteVersion != checkout.quoteVersion) return new StartResult(checkout, null, true);
+            store.recordCommerceActivity(customerId, true);
             Payment payment = new Payment();
             payment.checkoutId = checkout.id;
             payment.customerId = customerId;

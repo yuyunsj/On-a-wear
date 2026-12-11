@@ -69,16 +69,23 @@ GitHub 저장소에서 **Settings → Environments → compose-test**를 열어 
 | 영역 | 엔드포인트 |
 | --- | --- |
 | 회원 | `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `POST /auth/password-reset-requests`, `POST /auth/password-resets`, `GET/PATCH/DELETE /me` |
-| 공개 상품 | `GET /categories`, `GET /campaigns/{slug}`, `GET /products`, `GET /products/{id}`, `GET /recommendations/home`, `GET /products/{id}/recommendations`, `GET /support` |
+| 공개 상품 | `GET /categories`, `GET /campaigns/{slug}`, `GET /products`, `GET /products/filters`, `GET /products/{id}`, `GET /recommendations/home`, `GET /products/{id}/recommendations`, `GET /support` |
 | 장바구니 | `GET /cart`, `POST /cart/items`, `PATCH/DELETE /cart/items/{optionId}`, `PATCH /cart/selection` |
 | 주문·결제 | `POST /checkouts`, `GET/PATCH /checkouts/{id}`, `POST /checkouts/{id}/payment-attempts`, `POST /checkouts/{id}/payment-attempts/{attemptId}/confirm`, `GET /checkouts/{id}/payment-status`, `GET /me/orders`, `GET /me/orders/{id}` |
 | 사후 신청 | `GET /me/orders/{id}/request-eligibility`, `POST /me/orders/{id}/requests/preview`, `GET/POST /me/orders/{id}/requests`, `GET /me/orders/{id}/requests/{requestId}` |
+| 재입고 알림 | `GET/POST /me/restock-alerts`, `DELETE /me/restock-alerts/{optionId}` |
 | 관리자 인증 | `POST /admin/auth/login`, `POST /admin/auth/mfa/verify`, `POST /admin/auth/logout` |
-| 관리자 상품 | `POST /admin/categories`, `PUT /admin/campaigns/{slug}`, `GET/POST /admin/products`, `GET/PATCH /admin/products/{id}`, `POST /admin/images` (multipart `file`), `GET /admin/inventory`, `GET/POST /admin/inventory/{optionId}/adjustments` |
+| 관리자 상품 | `POST /admin/categories`, `PUT /admin/campaigns/{slug}`, `GET/POST /admin/products`, `GET/PATCH /admin/products/{id}`, `POST /admin/images`, `POST /admin/models` (둘 다 multipart `file`), `GET /admin/inventory`, `GET/POST /admin/inventory/{optionId}/adjustments` |
 | 관리자 배송 | `GET /admin/orders`, `GET /admin/orders/{id}`, `PATCH /admin/orders/{id}/shipment`, `POST /admin/orders/{id}/actions` |
 | 관리자 신청 | `GET /admin/requests`, `GET /admin/requests/{id}`, `POST /admin/orders/{id}/requests`, `POST /admin/requests/{id}/actions`, `POST /admin/requests/{id}/refunds`, `POST /admin/refunds/{id}/retry` |
 
 `GET /products`는 `q`, `category`, `campaign`, `minPrice`, `maxPrice`, `color`, `size`, `inStock`, `sort`, `page`, `pageSize`를 받는다. 정렬값은 `newest`, `relevance`, `price-asc`, `price-desc`다. 페이지는 1부터 시작한다.
+
+- `GET /products/filters`는 공개 상품의 활성 옵션에서 고유한 색상과 사이즈를 `{ colors, sizes }`로 반환한다.
+- `originalPrice`는 판매가 이상으로 입력한다. 장바구니와 결제에는 `price`를 사용한다. 카드·추천·상세에서 `originalPrice`와 `modelUrl`은 설정하지 않으면 `null`이다. 수정에서 필드를 생략하면 기존 값을 유지하고 `null`을 보내면 지운다.
+- `POST /admin/models`는 외부 파일에 의존하지 않는 최대 25MB GLB 2.0 파일을 받아 `{ url }`을 반환한다. 상품의 `modelUrl`에 그 주소를 지정한다. 모델은 이미지 볼륨에 저장하고 `GET /models/{name}`으로 제공한다.
+- 품절 옵션 알림은 `POST /me/restock-alerts`에 `{optionId}`를 보내 신청한다. 같은 옵션의 반복 신청과 이미 구매 가능한 옵션의 신청은 204를 반환한다. 품절이 해소되면 이메일을 발송하고 발송 성공 후 신청을 제거한다.
+- `DELETE /me`는 결제 확인 중인 건, 배송이 끝나지 않은 주문 또는 처리 중인 취소·교환·반품이 있으면 `409 ACCOUNT_WITHDRAWAL_BLOCKED`를 반환한다.
 
 ### 주문·환불 테스트
 
@@ -98,6 +105,7 @@ Docker에서 위 흐름을 재현하는 [스모크 테스트](scripts/smoke.py)�
 | `categories`, `campaigns`, `products`, `product_options` | 카탈로그, 옵션별 장부·예약 수량, 상품·옵션 변경 버전 |
 | `carts`, `checkouts`, `payment_attempts`, `orders` | 장바구니와 병합 기록, 주문 견적, 결제 시도, 주문 확정 당시의 상품·가격·배송 정보 |
 | `stock_reservations`, `inventory_movements` | 결제·교환 예약과 재고 변경 이력 |
+| `restock_alerts` | 회원·옵션별 품절 알림 신청과 이메일 작업 상태 |
 | `order_requests`, `refunds`, `audit_events` | 접수·회수·검수·교환 출고, 환불 기록, 상태 변경 이력 |
 | `jobs`, `demo_transactions` | 재시도 가능한 작업 큐와 로컬 결제 시뮬레이터의 거래 결과 |
 

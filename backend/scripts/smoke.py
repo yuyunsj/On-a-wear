@@ -12,6 +12,7 @@ import re
 import struct
 import time
 import uuid
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPCookieProcessor, urlopen
 
@@ -81,8 +82,8 @@ def register(client, email):
     }, expected=201)
 
 
-def login(client, email, redirect="/mypage"):
-    result = client.call("POST", "/auth/login", {"email": email, "password": PASSWORD, "redirect": redirect})
+def login(client, email, redirect="/mypage", password=PASSWORD):
+    result = client.call("POST", "/auth/login", {"email": email, "password": password, "redirect": redirect})
     client.csrf()
     return result
 
@@ -118,20 +119,33 @@ def shipping():
 
 def upload_image(admin):
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aYV0AAAAASUVORK5CYII=")
+    return upload_asset(admin, "images", "product.png", "image/png", png)
+
+
+def upload_asset(client, endpoint, name, media_type, content, expected=201):
     boundary = "onawear-" + RUN
     part = (
         f"--{boundary}\r\n"
-        'Content-Disposition: form-data; name="file"; filename="product.png"\r\n'
-        "Content-Type: image/png\r\n\r\n"
+        f'Content-Disposition: form-data; name="file"; filename="{name}"\r\n'
+        f"Content-Type: {media_type}\r\n\r\n"
     ).encode()
-    request = Request(API + "/admin/images", method="POST", data=part + png + f"\r\n--{boundary}--\r\n".encode(),
-                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "X-CSRF-TOKEN": admin.token})
-    with admin.opener.open(request, timeout=10) as response:
-        assert response.status == 201
-        image_url = json.load(response)["url"]
-    with urlopen(API.removesuffix("/api") + image_url, timeout=5) as response:
-        assert response.headers.get_content_type() == "image/png" and response.read() == png
-    return image_url
+    if client.token is None:
+        client.csrf()
+    request = Request(API + f"/admin/{endpoint}", method="POST",
+                      data=part + content + f"\r\n--{boundary}--\r\n".encode(),
+                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "X-CSRF-TOKEN": client.token})
+    try:
+        with client.opener.open(request, timeout=10) as response:
+            status, body = response.status, json.load(response)
+    except HTTPError as error:
+        status, body = error.code, json.load(error)
+    assert status == expected, (name, status, body)
+    if status != 201:
+        return body
+    url = body["url"]
+    with urlopen(API.removesuffix("/api") + url, timeout=5) as response:
+        assert response.headers.get_content_type() == media_type and response.read() == content
+    return url
 
 
 def create_checkout(user):
@@ -184,18 +198,61 @@ def reset_password(user):
     user.call("GET", "/me", expected=401)
 
 
+def check_restock(admin, user, stranger, option, product_id, stranger_address):
+    path = "/me/restock-alerts"
+    data = {"optionId": option["id"]}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+        list(executor.map(lambda _: user.call("POST", path, data, expected=204), range(3)))
+    assert user.call("GET", path) == [{
+        "optionId": option["id"], "productId": product_id, "name": f"Smoke 티셔츠 {RUN}",
+        "color": option["color"], "size": option["size"], "available": 0,
+    }]
+    assert stranger.call("GET", path) == []
+    stranger.call("POST", path, data, expected=204)
+    stranger.call("DELETE", path + "/" + option["id"], expected=204)
+    stranger.call("DELETE", path + "/" + option["id"], expected=204)
+
+    adjusted = select_stock(admin, option, 2)
+
+    def restock_mail(address):
+        return [message for message in mail_for(address) if message["Subject"] == "재입고 알림"]
+
+    mail = wait_until(lambda: restock_mail(EMAIL), bool)
+    assert len(mail) == 1
+    with urlopen(MAIL + f"/api/v1/message/{mail[0]['ID']}", timeout=5) as response:
+        assert f"/products/{product_id}" in json.load(response)["Text"]
+    wait_until(lambda: user.call("GET", path), lambda alerts: alerts == [])
+    user.call("POST", path, data, expected=204)
+    assert user.call("GET", path) == []
+    select_stock(admin, adjusted, -2)
+    assert restock_mail(stranger_address) == []
+    assert len(restock_mail(EMAIL)) == 1
+    print("PASS restock subscriptions, cancellation, deduplication and email delivery", flush=True)
+
+
+def withdrawal_blocked(user):
+    assert user.call("DELETE", "/me", {"password": PASSWORD}, expected=409)["code"] == "ACCOUNT_WITHDRAWAL_BLOCKED"
+    assert user.call("GET", "/me")["email"] == EMAIL
+
+
 EMAIL = f"smoke-{RUN}@example.test"
 
 
 def main():
-    health = API.removesuffix("/api") + "/actuator/health"
+    health = os.environ.get("CHECK_HEALTH", API.removesuffix("/api") + "/actuator/health")
     wait_until(lambda: json.load(urlopen(health, timeout=3)), lambda body: body["status"] == "UP", 65)
     admin, user, stranger = Client(), Client(), Client()
     user.call("POST", "/auth/login", {"email": EMAIL, "password": PASSWORD}, expected=403, csrf=False)
+    user.call("GET", "/me/restock-alerts", expected=401)
     admin_login(admin)
 
     category = "check-" + RUN
     admin.call("POST", "/admin/categories", {"id": category, "name": "검증 카테고리"}, expected=201)
+    mime = "model/gltf-binary"
+    glb = (Path(__file__).resolve().parents[2] / "frontend/public/models/top.glb").read_bytes()
+    upload_asset(user, "models", "top.glb", mime, glb, expected=401)
+    assert upload_asset(admin, "models", "bad.glb", mime, glb[:-4], expected=400)["code"] == "INVALID_GLB"
+    model_url = upload_asset(admin, "models", "top.glb", mime, glb)
     product_data = {
         "code": f"PRODUCT-{RUN}", "name": f"Smoke 티셔츠 {RUN}", "categoryId": category,
         "brand": "Smoke Brand", "keywords": ["cotton"], "price": 10000,
@@ -205,21 +262,44 @@ def main():
     created = admin.call("POST", "/admin/products", {**product_data, "options": [
         {"code": f"BLACK-M-{RUN}", "color": "black", "size": "M"},
         {"code": f"WHITE-L-{RUN}", "color": "white", "size": "L"},
+        {"code": f"VIOLET-XL-{RUN}", "color": f"violet-{RUN}", "size": "XL"},
+        {"code": f"HIDDEN-XX-{RUN}", "color": f"hidden-{RUN}", "size": "XX", "active": False},
     ]}, expected=201)
     product_id = created["product"]["id"]
+    assert created["product"]["originalPrice"] is None and created["product"]["modelUrl"] is None
     admin.call("GET", f"/products/{product_id}", expected=404)
-    black, white = created["options"]
+    assert f"violet-{RUN}" not in user.call("GET", "/products/filters")["colors"]
+    options = {option["color"]: option for option in created["options"]}
+    black, white, violet = options["black"], options["white"], options[f"violet-{RUN}"]
     select_stock(admin, black, 10)
     select_stock(admin, white, 10)
-    published = admin.call("PATCH", f"/admin/products/{product_id}",
-                           {**product_data, "version": created["product"]["version"]})
+    edit_data = {**product_data, "version": created["product"]["version"], "modelUrl": model_url}
+    assert admin.call("PATCH", f"/admin/products/{product_id}", {**edit_data, "originalPrice": 9000},
+                      expected=400)["code"] == "INVALID_ORIGINAL_PRICE"
+    published = admin.call("PATCH", f"/admin/products/{product_id}", {**edit_data, "originalPrice": 19000})
+    cleared = admin.call("PATCH", f"/admin/products/{product_id}", {
+        **product_data, "version": published["product"]["version"], "originalPrice": None, "modelUrl": None,
+    })
+    assert cleared["product"]["originalPrice"] is None and cleared["product"]["modelUrl"] is None
+    published = admin.call("PATCH", f"/admin/products/{product_id}", {
+        **edit_data, "version": cleared["product"]["version"], "originalPrice": 19000,
+    })
+    filters = user.call("GET", "/products/filters")
+    assert {"black", "white", violet["color"]} <= set(filters["colors"])
+    assert f"hidden-{RUN}" not in filters["colors"] and {"M", "L", "XL"} <= set(filters["sizes"])
+    assert len(filters["colors"]) == len(set(filters["colors"]))
     assert user.call("GET", f"/products?category={category}&color=black&size=L")["total"] == 0
     assert user.call("GET", f"/products?category={category}&color=black&size=M&inStock=true")["total"] == 1
-    assert user.call("GET", f"/products?q={RUN}")["items"][0]["id"] == product_id
+    card = user.call("GET", f"/products?q={RUN}")["items"][0]
+    assert card["id"] == product_id and card["originalPrice"] == 19000 and card["modelUrl"] == model_url
     assert user.call("GET", "/products?q=%20")["searchPrompt"]
-    assert user.call("GET", f"/products/{product_id}")["options"]
-    assert user.call("GET", "/recommendations/home")[0]["id"] == product_id
-    print("PASS catalog filters, search and recommendations", flush=True)
+    detail = user.call("GET", f"/products/{product_id}")
+    assert detail["options"] and detail["product"]["originalPrice"] == 19000
+    assert detail["product"]["modelUrl"] == model_url
+    recommended = user.call("GET", "/recommendations/home")[0]
+    assert recommended["id"] == product_id and recommended["originalPrice"] == 19000
+    assert recommended["modelUrl"] == model_url
+    print("PASS catalog filters, original price and validated GLB across list, detail and recommendations", flush=True)
 
     user.call("POST", "/cart/items", {"optionId": black["id"], "quantity": 3})
     register(user, EMAIL)
@@ -233,8 +313,10 @@ def main():
     assert len({item["id"] for item in created_checkouts}) == 1
     checkout = create_checkout(user)
     assert checkout["id"] == created_checkouts[0]["id"]
-    admin.call("PATCH", f"/admin/products/{product_id}",
-               {**product_data, "price": 11000, "version": published["product"]["version"]})
+    changed_product = admin.call("PATCH", f"/admin/products/{product_id}",
+                                 {**product_data, "price": 11000, "version": published["product"]["version"]})
+    assert changed_product["product"]["originalPrice"] == 19000
+    assert changed_product["product"]["modelUrl"] == model_url
     changed = user.call("POST", f"/checkouts/{checkout['id']}/payment-attempts",
                         {"quoteVersion": checkout["quoteVersion"]}, expected=409)
     assert changed["code"] == "QUOTE_CHANGED"
@@ -244,12 +326,14 @@ def main():
     assert len({attempt["attemptId"] for attempt in attempts}) == 1
     pending = attempts[0]
     assert inventory(admin, black["id"])["reserved"] == 3
+    withdrawal_blocked(user)
     demo(user, checkout["id"], pending["attemptId"], "FAILED")
     assert inventory(admin, black["id"])["reserved"] == 0
     pending = begin(user, checkout)
     result = demo(user, checkout["id"], pending["attemptId"], "APPROVED")
     order_id = result["orderId"]
     assert result["status"] == "APPROVED" and order_id
+    withdrawal_blocked(user)
     assert demo(user, checkout["id"], pending["attemptId"], "APPROVED")["orderId"] == order_id
     assert inventory(admin, black["id"])["stock"] == 7
     assert user.call("GET", "/cart")["count"] == 0
@@ -260,6 +344,7 @@ def main():
     stranger.call("GET", f"/me/orders/{order_id}", expected=404)
     stranger.call("GET", f"/checkouts/{checkout['id']}", expected=404)
     stranger.call("GET", "/admin/orders", expected=403)
+    check_restock(admin, user, stranger, violet, product_id, stranger_address)
     print("PASS CSRF, MFA, owner checks, cart merge, price revalidation and idempotent payments", flush=True)
 
     order_path = f"/me/orders/{order_id}"
@@ -275,6 +360,7 @@ def main():
     refund(admin, admin_cancel, 11000)
     assert inventory(admin, black["id"])["stock"] == 8
     admin.call("POST", admin_path + "/actions", {"action": "ship"})
+    withdrawal_blocked(user)
     admin.call("POST", admin_path + "/actions", {"action": "complete-delivery"})
 
     exchange_data = {"type": "EXCHANGE", "reason": "사이즈 변경", "lines": [
@@ -282,6 +368,7 @@ def main():
     ]}
     assert user.call("POST", order_path + "/requests/preview", exchange_data)["refundAmount"] == 0
     exchange = user.call("POST", order_path + "/requests", exchange_data, expected=201)
+    withdrawal_blocked(user)
     request = action(admin, admin.call("GET", f"/admin/requests/{exchange['id']}")["request"], "approve")
     assert inventory(admin, white["id"])["reserved"] == 1
     request = action(admin, request, "register-pickup", tracking={"carrier": "Smoke Courier", "trackingNumber": "PICKUP"})
@@ -327,6 +414,11 @@ def main():
     order_mails = [message for message in mail_for(EMAIL) if message["Subject"] == "주문·결제 완료"]
     assert len(order_mails) == 2
     print("PASS asynchronous email and one-time password reset", flush=True)
+
+    login(user, EMAIL, password=PASSWORD + "new")
+    user.call("DELETE", "/me", {"password": PASSWORD + "new"}, expected=204)
+    user.call("GET", "/me", expected=401)
+    print("PASS withdrawal blocked while payment, order or request is active and succeeds after completion", flush=True)
 
 
 if __name__ == "__main__":

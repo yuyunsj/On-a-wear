@@ -16,6 +16,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -51,13 +52,17 @@ class Store {
         index(Option.class, ascending("code").unique());
         index(Option.class, ascending("productId").on("color", Sort.Direction.ASC).on("size", Sort.Direction.ASC).unique());
         index(Reservation.class, ascending("ownerId").on("optionId", Sort.Direction.ASC).unique());
+        index(RestockAlert.class, ascending("customerId").on("optionId", Sort.Direction.ASC).unique());
+        index(RestockAlert.class, ascending("optionId").on("queued", Sort.Direction.ASC));
         index(StockMovement.class, ascending("optionId").on("createdAt", Sort.Direction.DESC));
         index(Order.class, ascending("checkoutId").unique());
         index(Order.class, ascending("customerId").on("createdAt", Sort.Direction.DESC));
         index(Order.class, ascending("status").on("createdAt", Sort.Direction.DESC));
         index(OrderRequest.class, ascending("orderId").on("createdAt", Sort.Direction.DESC));
         index(OrderRequest.class, ascending("status").on("createdAt", Sort.Direction.DESC));
+        index(OrderRequest.class, ascending("customerId").on("status", Sort.Direction.ASC));
         index(Payment.class, ascending("checkoutId").on("createdAt", Sort.Direction.DESC));
+        index(Payment.class, ascending("customerId").on("status", Sort.Direction.ASC));
         index(Refund.class, ascending("requestId").unique());
         index(Audit.class, ascending("subjectId").on("createdAt", Sort.Direction.ASC));
         index(Job.class, ascending("status").on("nextRun", Sort.Direction.ASC));
@@ -131,6 +136,15 @@ class Store {
         return mongo.save(value);
     }
 
+    void recordCommerceActivity(String customerId, boolean requireActive) {
+        // Updating the same account document serializes new order activity with withdrawal.
+        Criteria criteria = Criteria.where("_id").is(customerId);
+        if (requireActive) criteria.and("active").is(true);
+        long matched = mongo.updateFirst(Query.query(criteria), new Update().inc("commerceRevision", 1),
+                Customer.class).getMatchedCount();
+        if (requireActive && matched == 0) throw ApiFailure.unauthorized();
+    }
+
     void audit(String aggregate, String subject, String actor, String from, String to, String reason,
                String publicMessage) {
         Audit entry = new Audit();
@@ -155,9 +169,13 @@ class Store {
     }
 
     void email(String key, String subject, String recipient, String title, String body) {
+        emailJob(key, "EMAIL", subject, recipient, title, body);
+    }
+
+    void emailJob(String key, String type, String subject, String recipient, String title, String body) {
         Job job = new Job();
         job.id = key;
-        job.type = "EMAIL";
+        job.type = type;
         job.subjectId = subject;
         job.recipient = recipient;
         job.title = title;

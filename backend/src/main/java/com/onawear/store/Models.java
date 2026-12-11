@@ -29,6 +29,7 @@ final class Models {
         public Instant termsAcceptedAt;
         public boolean active = true;
         public int sessionVersion;
+        public long commerceRevision;
     }
 
     @Document("admin_accounts")
@@ -76,6 +77,8 @@ final class Models {
         public String brand;
         public List<String> keywords = List.of();
         public long price;
+        public Long originalPrice;
+        public String modelUrl;
         public List<ProductImage> images = List.of();
         public String description;
         public String material;
@@ -98,6 +101,7 @@ final class Models {
         public int stock;
         public int reserved;
         public long version;
+        public long restockRevision;
 
         @JsonProperty("available")
         public int available() {
@@ -125,6 +129,13 @@ final class Models {
         public String ownerType;
         public int quantity;
         public String status = "ACTIVE";
+    }
+
+    @Document("restock_alerts")
+    static class RestockAlert extends Entity {
+        public String customerId;
+        public String optionId;
+        public boolean queued;
     }
 
     static class CartLine {

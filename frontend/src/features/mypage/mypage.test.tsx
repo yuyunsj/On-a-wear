@@ -65,7 +65,7 @@ test('로그아웃하면 홈으로 가고 헤더가 로그인으로 바뀐다', 
 })
 
 test('탈퇴는 비밀번호가 맞아야 하고, 하면 홈으로 간다', async () => {
-  signInAs(DEMO.email)
+  signInAs('empty@onawear.test')
   const router = renderAt('/mypage/profile')
   await userEvent.type(await screen.findByLabelText('비밀번호 확인'), 'wrong-password')
   await press('회원 탈퇴')
@@ -76,6 +76,15 @@ test('탈퇴는 비밀번호가 맞아야 하고, 하면 홈으로 간다', asyn
   await press('회원 탈퇴')
   await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+})
+
+test('진행 중인 주문 때문에 탈퇴할 수 없으면 안내하고 마이페이지에 남는다', async () => {
+  signInAs(DEMO.email)
+  const router = renderAt('/mypage/profile')
+  await userEvent.type(await screen.findByLabelText('비밀번호 확인'), DEMO.password)
+  await press('회원 탈퇴')
+  expect(await screen.findByText('진행 중인 주문이나 처리가 끝난 뒤 탈퇴해 주세요.')).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/mypage/profile')
 })
 
 test('쓰는 중에 세션이 끝나면 로그인 화면으로 보낸다', async () => {

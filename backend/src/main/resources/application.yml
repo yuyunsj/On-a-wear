@@ -4,8 +4,8 @@ spring:
       uri: mongodb://localhost:27017/onawear?replicaSet=rs0
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 25MB
+      max-request-size: 26MB
   mail:
     host: localhost
     port: 1025

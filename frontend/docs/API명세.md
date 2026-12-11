@@ -1,6 +1,6 @@
 # On-a-wear API 메모 (프론트)
 
-> 기준은 백엔드 코드와 [backend/README.md](../../backend/README.md)입니다. 여기에는 프론트에서 주의할 점과 요청 중인 항목만 적습니다.
+> 기준은 백엔드 코드와 [backend/README.md](../../backend/README.md)입니다. 여기에는 프론트에서 주의할 요청·응답 규격을 적습니다.
 
 ## 공통
 
@@ -14,26 +14,17 @@
 | 요청 | 응답 |
 | --- | --- |
 | `GET /api/categories` | `[{ id, name }]` |
-| `GET /api/products` | `{ items: [{ id, name, price, image, soldOut }], page, size, total, searchPrompt }` |
+| `GET /api/products` | `{ items: [{ id, name, price, originalPrice, image, soldOut, modelUrl }], page, size, total, searchPrompt }` |
+| `GET /api/products/filters` | 공개 상품의 활성 옵션에서 중복을 제거한 `{ colors, sizes }` |
 | `GET /api/products/{id}` | `{ product, options: [{ id, color, size, available, active }] }` |
 | `GET /api/recommendations/home` | 카드 배열 (최대 8개, 프론트는 4개 사용) |
 | `GET /api/products/{id}/recommendations` | 카드 배열 |
 
 - `sort`: `newest`, `relevance`, `price-asc`, `price-desc`
 - `color`, `size`는 하나씩만 받습니다.
-- `image`는 사진이 없으면 빈 문자열입니다.
-
-## 백엔드에 요청 중
-
-| 항목 | 내용 | 반영 전 동작 |
-| --- | --- | --- |
-| 3D 모델 | 카드와 상품 상세에 `modelUrl`(GLB 주소, 없으면 `null`), 관리자 GLB 업로드 | 가짜 서버에서만 3D 표시 |
-| 필터 목록 | `GET /api/products/filters` → `{ colors, sizes }` (경로와 형식은 백엔드가 정하면 맞춤) | 가짜 서버에서만 제공 |
-
-## 백엔드에 추가로 필요한 것: 할인
-
-- 상품과 상품 목록 응답에 `originalPrice`(정가, 없으면 null)를 추가한다. `price`는 지금처럼 실제 판매가이며 장바구니·주문 금액 계산은 바뀌지 않는다.
-- 관리자 상품 등록·수정에서 정가를 입력할 수 있어야 한다.
+- `image`는 사진이 없으면 빈 문자열입니다. `originalPrice`와 `modelUrl`은 값이 없으면 `null`이며, 목록·추천 카드와 상세의 `product`에 포함됩니다.
+- `price`는 장바구니와 주문 금액에 사용하는 판매가입니다. 관리자 상품 등록·수정은 `originalPrice`와 `modelUrl`을 받습니다. 수정 요청에서 해당 필드를 생략하면 기존 값을 유지하고 `null`을 보내면 지웁니다.
+- 관리자 GLB 업로드는 `POST /api/admin/models`의 multipart `file`에 보냅니다. 응답의 `url`을 상품의 `modelUrl`로 저장합니다.
 
 ## 환경변수
 
@@ -45,12 +36,12 @@
 ## 회원·마이페이지
 
 - 가짜 서버의 예시 계정은 `src/mocks/account.ts`에 있다. 재설정 메일 대신 링크를 브라우저 콘솔에 찍는다.
-- 백엔드의 `DELETE /me`는 진행 중인 주문이 있어도 탈퇴된다. 명세(S08)대로 막으려면 백엔드에서 확인해야 한다.
+- `DELETE /api/me`는 결제 확인 중인 건, 배송이 끝나지 않은 주문, 처리 중인 취소·교환·반품이 있으면 `409 ACCOUNT_WITHDRAWAL_BLOCKED`를 반환합니다.
 
-## 백엔드에 추가로 필요한 것: 재입고 알림
+## 재입고 알림
 
 - `GET /api/me/restock-alerts` → `[{optionId, productId, name, color, size, available}]`
 - `POST /api/me/restock-alerts` 본문 `{optionId}` → 204. 같은 옵션을 다시 보내도 204.
 - `DELETE /api/me/restock-alerts/{optionId}` → 204
-- 품절 옵션의 재고가 다시 생기면 신청자에게 메일을 보내고 신청을 지운다. 상품 주소는 `{STORE_PUBLIC_URL}/products/{productId}`.
-- 구현 전에는 화면에 "아직 알림을 신청할 수 없어요"가 보인다.
+- 공개 상품의 품절 옵션을 신청할 수 있습니다. 이미 구매 가능한 옵션의 신청 요청도 204를 반환합니다.
+- 판매 가능한 수량이 생기면 신청자에게 메일을 보내고 발송 성공 후 신청을 지웁니다. 상품 주소는 `{STORE_PUBLIC_URL}/products/{productId}`입니다.

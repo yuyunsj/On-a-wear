@@ -1,6 +1,8 @@
 package com.onawear.store;
 
 import java.util.List;
+import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Component;
@@ -17,6 +19,7 @@ class Inventory {
     }
 
     Option change(Option option, int stockDelta, int reservedDelta, String type, String subject, String actor, String reason) {
+        int previousAvailable = option.available();
         long stock = (long) option.stock + stockDelta;
         long reserved = (long) option.reserved + reservedDelta;
         if (stock < reserved || reserved < 0 || stock > 100_000_000) {
@@ -37,7 +40,12 @@ class Inventory {
         movement.stockAfter = option.stock;
         movement.reservedAfter = option.reserved;
         store.insert(movement);
+        if (previousAvailable == 0 && option.available() > 0) queueRestock(option);
         return option;
+    }
+
+    void queueRestock(Option option) {
+        store.enqueue("restock:" + UUID.randomUUID(), "RESTOCK", option.id, 0, Instant.now());
     }
 
     void reserve(String type, String owner, String optionId, int quantity, String actor) {

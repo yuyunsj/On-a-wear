@@ -21,13 +21,16 @@ class JobWorker {
     private final Store store;
     private final CheckoutService checkout;
     private final RequestService requests;
+    private final RestockAlerts restocks;
     private final JavaMailSender mail;
     private final StoreSettings settings;
 
-    JobWorker(Store store, CheckoutService checkout, RequestService requests, JavaMailSender mail, StoreSettings settings) {
+    JobWorker(Store store, CheckoutService checkout, RequestService requests, RestockAlerts restocks,
+            JavaMailSender mail, StoreSettings settings) {
         this.store = store;
         this.checkout = checkout;
         this.requests = requests;
+        this.restocks = restocks;
         this.mail = mail;
         this.settings = settings;
     }
@@ -41,6 +44,8 @@ class JobWorker {
                 boolean done = switch (job.type) {
                     case "PAYMENT" -> checkout.reconcile(job.subjectId);
                     case "REFUND" -> requests.reconcileRefund(job.subjectId, job.referenceVersion);
+                    case "RESTOCK" -> restocks.dispatch(job.subjectId);
+                    case "RESTOCK_EMAIL" -> !restocks.maySend(job.subjectId) || send(job);
                     case "EMAIL" -> send(job);
                     default -> throw new IllegalStateException("Unknown job type");
                 };
@@ -92,7 +97,16 @@ class JobWorker {
             long delay = job.type.equals("PAYMENT") ? 10 : Math.min(300, 2L << Math.min(job.attempts, 8));
             update.set("status", "READY").set("lastError", error).set("nextRun", Instant.now().plusSeconds(delay));
         }
-        store.mongo.updateFirst(Query.query(Criteria.where("_id").is(job.id).and("leaseId").is(job.leaseId)),
-                update, Job.class);
+        Query query = Query.query(Criteria.where("_id").is(job.id).and("leaseId").is(job.leaseId));
+        if (done && job.type.equals("RESTOCK_EMAIL")) {
+            store.atomic(() -> {
+                if (store.mongo.updateFirst(query, update, Job.class).getModifiedCount() == 1) {
+                    restocks.remove(job.subjectId);
+                }
+                return null;
+            });
+        } else {
+            store.mongo.updateFirst(query, update, Job.class);
+        }
     }
 }

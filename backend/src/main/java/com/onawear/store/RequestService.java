@@ -67,6 +67,7 @@ class RequestService {
             if (input.expectedRefundAmount() != null && input.expectedRefundAmount() != quote.refundAmount()) {
                 throw conflict("REFUND_QUOTE_CHANGED", "최신 예상 환불액을 확인해 주세요.", quote);
             }
+            store.recordCommerceActivity(order.customerId, !admin);
             for (RequestLine line : request.lines) orders.line(order, line.orderLineId).inRequest += line.quantity;
             if (request.type.equals("CANCEL")) order.pendingCancellations++;
             applyQuote(request, quote);

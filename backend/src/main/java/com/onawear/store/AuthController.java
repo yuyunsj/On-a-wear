@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -188,12 +189,25 @@ class AuthController {
             Customer customer = store.require(Customer.class, identity.id());
             if (!customer.active || customer.sessionVersion != identity.version()
                     || !matches(input.password(), customer.passwordHash)) throw unauthorized();
+            if (hasUnfinishedActivity(customer.id)) {
+                throw conflict("ACCOUNT_WITHDRAWAL_BLOCKED", "진행 중인 주문이나 처리가 끝난 뒤 탈퇴해 주세요.");
+            }
             customer.active = false;
             customer.sessionVersion++;
             store.save(customer);
+            store.mongo.remove(Query.query(Criteria.where("customerId").is(customer.id)), RestockAlert.class);
             return null;
         });
         logout(request);
+    }
+
+    private boolean hasUnfinishedActivity(String customerId) {
+        return store.mongo.exists(Query.query(Criteria.where("customerId").is(customerId)
+                .and("status").in("PAID", "PREPARING", "SHIPPED")), Order.class)
+                || store.mongo.exists(Query.query(Criteria.where("customerId").is(customerId)
+                        .and("status").is("PENDING")), Payment.class)
+                || store.mongo.exists(Query.query(Criteria.where("customerId").is(customerId)
+                        .and("status").nin("COMPLETED", "REJECTED")), OrderRequest.class);
     }
 
     @PostMapping("/admin/auth/login")

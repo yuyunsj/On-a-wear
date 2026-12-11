@@ -194,6 +194,9 @@ export const accountHandlers = [
     const { password } = (await request.json()) as { password: string }
     const { state, me } = current()
     if (!me || me.password !== password) return unauthorized()
+    if (ordersOf(me.id).some((order) => order.status !== 'DELIVERED' && order.status !== 'CANCELLED')) {
+      return fail(409, 'ACCOUNT_WITHDRAWAL_BLOCKED', '진행 중인 주문이나 처리가 끝난 뒤 탈퇴해 주세요.')
+    }
     me.active = false
     save({ ...state, session: null })
     return noContent()

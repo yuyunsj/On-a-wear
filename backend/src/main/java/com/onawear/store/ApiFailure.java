@@ -2,6 +2,7 @@ package com.onawear.store;
 
 import java.util.Map;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -97,7 +98,9 @@ class ApiAdvice {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ResponseEntity<ErrorBody> uploadTooLarge() {
-        return failure(new ApiFailure(HttpStatus.PAYLOAD_TOO_LARGE, "IMAGE_TOO_LARGE", "이미지는 5MB까지 업로드할 수 있습니다.", null));
+    ResponseEntity<ErrorBody> uploadTooLarge(HttpServletRequest request) {
+        boolean model = "/api/admin/models".equals(request.getServletPath());
+        return failure(new ApiFailure(HttpStatus.PAYLOAD_TOO_LARGE, model ? "MODEL_TOO_LARGE" : "IMAGE_TOO_LARGE",
+                model ? "GLB 파일은 25MB까지 업로드할 수 있습니다." : "이미지는 5MB까지 업로드할 수 있습니다.", null));
     }
 }
