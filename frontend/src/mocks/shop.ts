@@ -16,11 +16,22 @@ const owner = () => currentUserId() ?? 'guest'
 const lines = () => read<Line>(CART)[owner()] ?? []
 const saveLines = (next: Line[]) => write(CART, { ...read(CART), [owner()]: next })
 
-function find(optionId: string) {
+export function find(optionId: string) {
   for (const product of products) {
     const option = product.options.find((o) => o.id === optionId)
     if (option) return { product, option }
   }
+}
+
+export const selectedLines = () => lines().filter((l) => l.selected)
+
+export function removePurchased(purchased: { optionId: string; quantity: number }[]) {
+  saveLines(
+    lines().flatMap((line) => {
+      const bought = purchased.find((p) => p.optionId === line.optionId)?.quantity ?? 0
+      return line.quantity > bought ? [{ ...line, quantity: line.quantity - bought }] : []
+    }),
+  )
 }
 
 function view(): CartView {

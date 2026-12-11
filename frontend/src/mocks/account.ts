@@ -99,6 +99,21 @@ const orders: OrderDetail[] = [
   }),
 ]
 
+const PLACED = 'mockOrders'
+const placed = (): Record<string, OrderDetail[]> => JSON.parse(localStorage.getItem(PLACED) ?? '{}')
+
+export function addOrder(userId: string, created: OrderDetail) {
+  const all = placed()
+  localStorage.setItem(PLACED, JSON.stringify({ ...all, [userId]: [created, ...(all[userId] ?? [])] }))
+}
+
+const ordersOf = (userId: string) => [...(placed()[userId] ?? []), ...(userId === 'u1' ? orders : [])]
+
+export const currentProfile = () => {
+  const { me } = current()
+  return me && profile(me)
+}
+
 const profile = ({ id, email, name, phone }: User): Profile => ({ id, email, name, phone })
 const fail = (status: number, code: string, message: string) => HttpResponse.json({ code, message }, { status })
 const unauthorized = () => fail(401, 'AUTH_REQUIRED', '인증 정보를 확인해 주세요.')
@@ -189,7 +204,7 @@ export const accountHandlers = [
     const params = new URL(request.url).searchParams
     const page = Number(params.get('page')) || 1
     const size = Number(params.get('pageSize')) || 24
-    const mine = me.id === 'u1' ? orders : []
+    const mine = ordersOf(me.id)
     const items = mine.slice((page - 1) * size, page * size).map((o) => ({
       id: o.id,
       createdAt: o.createdAt,
@@ -203,7 +218,7 @@ export const accountHandlers = [
   http.get('/api/me/orders/:id', ({ params }) => {
     const { me } = current()
     if (!me) return unauthorized()
-    const found = me.id === 'u1' ? orders.find((o) => o.id === params.id) : undefined
+    const found = ordersOf(me.id).find((o) => o.id === params.id)
     return found ? HttpResponse.json(found) : fail(404, 'NOT_FOUND', '대상을 찾을 수 없습니다.')
   }),
 ]

@@ -8,7 +8,7 @@ export function CategoryTabs({ categories, selected, onSelect }: Props) {
   const [stuck, setStuck] = useState(false)
 
   useEffect(() => {
-    const update = () => setStuck(sentinel.current!.getBoundingClientRect().top < 0)
+    const update = () => sentinel.current && setStuck(sentinel.current.getBoundingClientRect().top < 0)
     window.addEventListener('scroll', update, { passive: true })
     return () => window.removeEventListener('scroll', update)
   }, [])

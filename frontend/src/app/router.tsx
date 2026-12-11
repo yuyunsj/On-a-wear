@@ -2,6 +2,10 @@ import type { RouteObject } from 'react-router'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { CartPage } from '../features/cart/CartPage'
+import { CatalogPage } from '../features/catalog/CatalogPage'
+import { CheckoutPage } from '../features/checkout/CheckoutPage'
+import { PayPage } from '../features/checkout/PayPage'
+import { ResultPage } from '../features/checkout/ResultPage'
 import { RequireMember } from '../features/auth/RequireMember'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { SignupPage } from '../features/auth/SignupPage'
@@ -22,15 +26,16 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { path: '/', element: <HomePage /> },
-      ...['/products', '/search'].map((path) => ({
-        path,
-        element: <ComingSoon />,
-      })),
+      { path: '/products', element: <CatalogPage key="catalog" /> },
+      { path: '/search', element: <CatalogPage key="search" searching /> },
       { path: '/products/:productId', element: <ProductPage /> },
       {
         element: <RequireMember />,
         children: [
           { path: '/cart', element: <CartPage /> },
+          { path: '/checkout/:checkoutId', element: <CheckoutPage /> },
+          { path: '/checkout/:checkoutId/pay', element: <PayPage /> },
+          { path: '/checkout/:checkoutId/result', element: <ResultPage /> },
           { path: '/wishlist', element: <WishlistPage /> },
         ],
       },

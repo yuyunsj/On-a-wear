@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import type { CartItem } from '../../shared/api/types'
 import { buttonClass } from '../../shared/ui/Field'
 import { ProductImage } from '../../shared/ui/ProductImage'
 import { Retry } from '../../shared/ui/Retry'
 import { won } from '../../shared/won'
+import { useCreateCheckout } from '../checkout/api'
 import { useCart, useRemoveItem, useSelectAll, useUpdateItem } from './api'
 
 const step = 'grid size-8 place-items-center disabled:opacity-30'
@@ -22,7 +22,8 @@ export function CartPage() {
   const update = useUpdateItem()
   const remove = useRemoveItem()
   const selectAll = useSelectAll()
-  const [message, setMessage] = useState('')
+  const navigate = useNavigate()
+  const checkout = useCreateCheckout()
 
   if (cart.isPending) return <p className="py-24 text-center text-sm text-neutral-500">불러오는 중</p>
   if (cart.isError) return <Retry onRetry={cart.refetch} />
@@ -30,7 +31,12 @@ export function CartPage() {
   const { items, selectedItemsTotal, shippingFee } = cart.data
   const selected = items.filter((i) => i.selected)
   const busy = update.isPending || remove.isPending || selectAll.isPending
-  const failed = update.error ?? remove.error ?? selectAll.error
+  const edit = <T,>(mutate: (input: T) => void) => (input: T) => {
+    checkout.reset()
+    mutate(input)
+  }
+  const change = edit(update.mutate)
+  const failed = update.error ?? remove.error ?? selectAll.error ?? checkout.error
   const amounts = [
     ['선택 상품 합계', won(selectedItemsTotal)],
     ['배송비', won(shippingFee)],
@@ -49,7 +55,7 @@ export function CartPage() {
       ) : (
         <>
           <label className="flex items-center gap-2 border-b border-neutral-200 pb-3 text-sm">
-            <input type="checkbox" className="size-4 accent-neutral-900" checked={selected.length === items.length} disabled={busy} onChange={(e) => selectAll.mutate(e.target.checked)} />
+            <input type="checkbox" className="size-4 accent-neutral-900" checked={selected.length === items.length} disabled={busy} onChange={(e) => edit(selectAll.mutate)(e.target.checked)} />
             전체 선택
           </label>
           <ul className="divide-y divide-neutral-200 border-b border-neutral-200">
@@ -61,7 +67,7 @@ export function CartPage() {
                   className="mt-1 size-4 shrink-0 accent-neutral-900"
                   checked={i.selected}
                   disabled={busy}
-                  onChange={(e) => update.mutate({ optionId: i.optionId, selected: e.target.checked })}
+                  onChange={(e) => change({ optionId: i.optionId, selected: e.target.checked })}
                 />
                 <div className="w-20 shrink-0 overflow-hidden rounded-md">
                   <ProductImage src={i.image ?? ''} alt="" />
@@ -73,14 +79,14 @@ export function CartPage() {
                   {warning(i) && <p className="mt-1 text-xs text-red-600">{warning(i)}</p>}
                   <div className="mt-2 flex items-center justify-between">
                     <div className="flex items-center rounded-full border border-neutral-300">
-                      <button type="button" aria-label="수량 줄이기" className={step} disabled={busy || i.quantity <= 1} onClick={() => update.mutate({ optionId: i.optionId, quantity: Math.max(1, Math.min(i.quantity - 1, i.available)) })}>−</button>
+                      <button type="button" aria-label="수량 줄이기" className={step} disabled={busy || i.quantity <= 1} onClick={() => change({ optionId: i.optionId, quantity: Math.max(1, Math.min(i.quantity - 1, i.available)) })}>−</button>
                       <span className="w-8 text-center">{i.quantity}</span>
-                      <button type="button" aria-label="수량 늘리기" className={step} disabled={busy || i.quantity >= i.available} onClick={() => update.mutate({ optionId: i.optionId, quantity: i.quantity + 1 })}>+</button>
+                      <button type="button" aria-label="수량 늘리기" className={step} disabled={busy || i.quantity >= i.available} onClick={() => change({ optionId: i.optionId, quantity: i.quantity + 1 })}>+</button>
                     </div>
                     <p className="font-semibold">{won(i.amount)}</p>
                   </div>
                 </div>
-                <button type="button" className="self-start text-xs text-neutral-500 underline" disabled={busy} onClick={() => remove.mutate(i.optionId)}>삭제</button>
+                <button type="button" className="self-start text-xs text-neutral-500 underline" disabled={busy} onClick={() => edit(remove.mutate)(i.optionId)}>삭제</button>
               </li>
             ))}
           </ul>
@@ -96,12 +102,11 @@ export function CartPage() {
           <button
             type="button"
             className={`${buttonClass} mt-6`}
-            disabled={busy || selected.length === 0 || selected.some((i) => i.status !== 'AVAILABLE')}
-            onClick={() => setMessage('주문·결제는 다음 단계에서 만들어요')}
+            disabled={busy || checkout.isPending || selected.length === 0 || selected.some((i) => i.status !== 'AVAILABLE')}
+            onClick={() => checkout.mutate(undefined, { onSuccess: (created) => navigate(`/checkout/${created.id}`) })}
           >
             주문하기
           </button>
-          {message && <p role="status" className="mt-3 text-center text-sm">{message}</p>}
         </>
       )}
     </div>

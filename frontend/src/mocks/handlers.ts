@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { accountHandlers } from './account'
+import { checkoutHandlers } from './checkout'
 import { shopHandlers } from './shop'
 import { type CatalogQuery, recommend, searchProducts, toDetail } from './catalog'
 import { categories, products } from './data/products'
@@ -33,6 +34,7 @@ const visible = (id: unknown) => products.find((p) => p.id === id && p.published
 export const handlers = [
   ...accountHandlers,
   ...shopHandlers,
+  ...checkoutHandlers,
   http.get('/api/auth/csrf', () => HttpResponse.json({ headerName: 'X-CSRF-TOKEN', token: 'mock-token' })),
   http.get('/api/categories', () => HttpResponse.json([...categories].sort((a, b) => a.name.localeCompare(b.name, 'ko')))),
   http.get('/api/products', ({ request }) => HttpResponse.json(searchProducts(products, readQuery(request.url)))),

@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { useMe } from '../features/auth/api'
 import { useCart } from '../features/cart/api'
 import { BagIcon, HeartIcon, UserIcon } from '../shared/ui/icons'
@@ -10,7 +10,8 @@ export function Layout() {
   const navigate = useNavigate()
   const { data: me } = useMe()
   const count = useCart().data?.count ?? 0
-  const isHome = useLocation().pathname === '/'
+  const { pathname } = useLocation()
+  const isHome = pathname === '/'
   const [menuOpen, setMenuOpen] = useState(false)
   const hidden = useHideOnScroll() && !menuOpen
 
@@ -31,7 +32,7 @@ export function Layout() {
           {isHome ? <div /> : <CategoryMenu open={menuOpen} onOpenChange={setMenuOpen} />}
           <Link to="/" className="text-lg font-bold tracking-tight">On-a-wear</Link>
           <div className="contents md:flex md:items-center md:justify-end md:gap-5">
-            <form role="search" onSubmit={search} className="order-last col-span-3 md:order-none md:w-40 lg:w-64">
+            {pathname !== '/search' && <form role="search" onSubmit={search} className="order-last col-span-3 md:order-none md:w-40 lg:w-64">
               <input
                 type="search"
                 name="q"
@@ -39,7 +40,7 @@ export function Layout() {
                 placeholder="상품 검색"
                 className="w-full rounded-full bg-neutral-100 px-4 py-2 text-sm outline-offset-2"
               />
-            </form>
+            </form>}
             <nav className="flex gap-3.5 justify-self-end md:gap-4">
               <Link to="/wishlist" aria-label="찜" title="찜"><HeartIcon /></Link>
               <Link to="/cart" aria-label={count ? `장바구니 ${count}개` : '장바구니'} title="장바구니" className="relative">
@@ -53,6 +54,7 @@ export function Layout() {
           </div>
         </div>
       </header>
+      <ScrollRestoration />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         <Outlet />
       </main>

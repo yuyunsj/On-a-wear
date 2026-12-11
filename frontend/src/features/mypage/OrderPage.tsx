@@ -62,7 +62,7 @@ export function OrderPage() {
         <p className="text-xs text-neutral-500">{destination.postcode}</p>
         <p>{destination.address} {destination.detail}</p>
         {destination.memo && <p className="text-neutral-500">{destination.memo}</p>}
-        <p className="pt-2">{shipment ? `${shipment.carrier} ${shipment.trackingNumber}` : '아직 운송장이 없어요'}</p>
+        <p className="pt-2">{shipment?.trackingNumber ? `${shipment.carrier} ${shipment.trackingNumber}` : '아직 운송장이 없어요'}</p>
       </div>
       {back}
     </section>

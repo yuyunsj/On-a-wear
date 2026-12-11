@@ -78,13 +78,13 @@ test('비회원이 장바구니를 열면 로그인으로 보낸다', async () =
   expect(new URLSearchParams(router.state.location.search).get('redirect')).toBe('/cart')
 })
 
-test('회원이 주문하면 결제는 아직 준비 중이라고 알린다', async () => {
-  signInAs(DEMO.email)
+test('주문하면 주문서 화면으로 넘어간다', async () => {
+  asMember()
   const router = renderAt('/products/p01')
   await addShirt('navy', 'M')
   await screen.findByText('장바구니에 담았어요')
   await router.navigate('/cart')
   await screen.findByRole('heading', { name: '장바구니' })
   await press('주문하기')
-  expect(await screen.findByText(/주문·결제는 다음 단계/)).toBeInTheDocument()
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/checkout\//))
 })

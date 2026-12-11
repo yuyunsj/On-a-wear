@@ -87,7 +87,7 @@ export type OrderDetail = {
   shippingFee: number
   refunded: number
   destination: { recipient: string; phone: string; postcode: string; address: string; detail: string; memo: string }
-  shipment: { carrier: string; trackingNumber: string; shippedAt: string | null; deliveredAt: string | null } | null
+  shipment: { carrier: string | null; trackingNumber: string | null; shippedAt: string | null; deliveredAt: string | null } | null
 }
 
 export type CartItem = {
@@ -109,3 +109,44 @@ export type CartItem = {
 export type CartView = { items: CartItem[]; selectedItemsTotal: number; shippingFee: number; count: number }
 
 export type RestockAlert = { optionId: string; productId: string; name: string; color: string; size: string; available: number }
+
+export type Destination = { recipient: string; phone: string; postcode: string; address: string; detail: string; memo: string }
+
+export type PurchaseLine = {
+  cartLineId: string
+  productId: string
+  optionId: string
+  name: string
+  color: string
+  size: string
+  quantity: number
+  unitPrice: number
+}
+
+export type Checkout = {
+  id: string
+  buyerName: string
+  buyerEmail: string
+  buyerPhone: string | null
+  destination: Destination | null
+  lines: PurchaseLine[]
+  itemsTotal: number
+  shippingFee: number
+  total: number
+  quoteVersion: number
+  expiresAt: string
+  attemptId: string | null
+  orderId: string | null
+}
+
+export type PaymentView = {
+  checkoutId: string
+  attemptId: string | null
+  provider: string | null
+  status: 'READY' | 'PENDING' | 'APPROVED' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
+  orderId: string | null
+  amount: number
+  currency: string
+  retryable: boolean
+  expiresAt: string
+}
