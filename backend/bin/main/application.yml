@@ -1,0 +1,45 @@
+spring:
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/onawear?replicaSet=rs0
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${STORE_SECURE_COOKIE:false}
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+store:
+  public-url: http://localhost:5173
+  mail-from: no-reply@onawear.test
+  support-email: support@onawear.test
+  support-hours: '평일 10:00–17:00'
+  image-directory: images
+  shipping-fee: 3000
+  return-fee: 3000
+  return-days: 7
+  checkout-minutes: 30
+  reset-minutes: 30
+  recommendation-days: 30
+  recommendation-limit: 8
+  demo-payment: false
