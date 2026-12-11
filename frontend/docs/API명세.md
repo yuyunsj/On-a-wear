@@ -38,7 +38,8 @@
 ## 환경변수
 
 - `frontend/.env.example`을 `.env`로 복사해 쓴다. `.env`는 커밋하지 않는다.
-- `BACKEND_URL`: `npm run dev:server`에서 `/api` 요청을 보낼 백엔드 주소. 기본값 `http://localhost:8080`.
+- `/api` 요청은 기본으로 `http://127.0.0.1:8080`에 보낸다. 포트는 저장소 루트 `.env`의 `BACKEND_PORT`를 따른다.
+- `BACKEND_URL`: 백엔드가 다른 곳에 있을 때만 `frontend/.env`에 적는다. 적으면 `BACKEND_PORT`보다 우선한다.
 - `VITE_`로 시작하는 값은 브라우저에 그대로 공개되므로 비밀번호나 키를 넣지 않는다.
 
 ## 회원·마이페이지
