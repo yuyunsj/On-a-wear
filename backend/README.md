@@ -62,6 +62,33 @@ GitHub 저장소에서 **Settings → Environments → compose-test**를 열어 
 
 `main`에 워크플로, 백엔드 또는 Compose 설정 변경을 푸시하면 실행된다. 수동으로 실행하려면 GitHub의 **Actions → Docker Compose smoke test → Run workflow**에서 `main`을 선택한다. 이 환경의 자격증명은 통합 테스트 전용이며, 운영 비밀값은 배포 대상의 환경에서 관리한다.
 
+## 운영 Docker 배포
+
+[운영 배포 워크플로](../.github/workflows/deploy-production.yml)는 GitHub의 `production` 환경을 사용한다. **Actions → Deploy production backend → Run workflow**에서 `main`을 선택하면 SSH로 Linux Docker 서버에 [운영 Compose 설정](../compose.production.yaml)과 실행 환경변수를 전달한다. 서버는 백엔드 이미지를 빌드하고 상태 확인을 통과한 버전을 활성화한다. 시작에 실패하면 이전에 활성화한 버전으로 복구를 시도한다.
+
+배포 계정은 Docker와 Docker Compose 2.30 이상을 실행할 수 있어야 한다. 백엔드는 서버의 루프백 포트에 열리며, 운영 사이트의 HTTPS 프록시에서 `/api` 요청을 그 포트로 전달한다. 운영 MongoDB 복제 세트와 SMTP 서비스의 주소는 GitHub 환경에서 지정한다. [Docker Compose 환경변수 문서](https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/)
+
+GitHub의 **Settings → Environments → production**에 다음 값을 둔다.
+
+| 저장 위치 | 필요할 때 | 이름과 값 |
+| --- | --- | --- |
+| Variables | 배포 | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KNOWN_HOSTS` (서버 관리자가 확인한 OpenSSH 호스트 키 항목) |
+| Variables | 배포 | `STORE_PUBLIC_URL` (운영 HTTPS 주소), `SPRING_MAIL_HOST`, `STORE_MAIL_FROM` |
+| Secrets | 배포 | `DEPLOY_SSH_PRIVATE_KEY` (배포 계정 키), `SPRING_DATA_MONGODB_URI` |
+| Variables | 포트·프로토콜 변경 | `DEPLOY_SSH_PORT` (기본 22), `BACKEND_PORT` (기본 8080), `SPRING_MAIL_PORT` (기본 587), `SPRING_MAIL_PROTOCOL` (기본 `smtp`와 STARTTLS, TLS 전용 서비스는 `smtps`와 해당 포트) |
+| Secrets | SMTP 인증 | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` |
+| Variables와 Secrets | 첫 운영 관리자 생성 | Variables에 `STORE_ADMIN_EMAIL`, Secrets에 `STORE_ADMIN_PASSWORD`, `STORE_ADMIN_TOTP_SECRET` |
+| Variables | 운영 정책 변경 | `STORE_SUPPORT_EMAIL`, `STORE_SHIPPING_FEE`, `STORE_RETURN_FEE` |
+
+`STORE_DEMO_PAYMENT=false`와 `STORE_SECURE_COOKIE=true`는 운영 Variables에 설정한다. 현재 백엔드의 결제대행사 연동은 개발 시뮬레이터까지 구현되어 있으므로 운영에서 실결제를 열려면 PG 연동이 필요하다.
+
+배포 성공 후 서버의 `~/.local/share/onawear-production/current`에서 현재 배포를 확인할 수 있다. 실행에 쓰는 비밀값은 배포 계정만 읽을 수 있는 `.env.production.local`에 저장된다. 일반 `git clone`과 `docker compose up`은 개발 구성을 실행한다. 새 운영 서버에 값을 자동으로 전달하려면 GitHub Actions 배포를 실행해야 한다.
+
+```sh
+cd ~/.local/share/onawear-production/current
+docker compose -p onawear-production -f compose.production.yaml ps
+```
+
 ## API
 
 경로 앞에 `/api`를 붙인다. 변경 요청 전에 `GET /auth/csrf`에서 토큰을 읽고 같은 세션 쿠키와 함께 응답의 `headerName` 헤더에 `token` 값을 보낸다. 실패 응답의 `code`로 분기할 수 있으며 가격·재고·버전 충돌은 HTTP 409를 반환한다.

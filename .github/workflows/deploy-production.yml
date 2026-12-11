@@ -1,0 +1,48 @@
+name: Deploy production backend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Deploy Docker Compose over SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT || '22' }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          BACKEND_PORT: ${{ vars.BACKEND_PORT || '8080' }}
+          SPRING_DATA_MONGODB_URI: ${{ secrets.SPRING_DATA_MONGODB_URI }}
+          SPRING_MAIL_HOST: ${{ vars.SPRING_MAIL_HOST }}
+          SPRING_MAIL_PORT: ${{ vars.SPRING_MAIL_PORT || '587' }}
+          SPRING_MAIL_PROTOCOL: ${{ vars.SPRING_MAIL_PROTOCOL || 'smtp' }}
+          SPRING_MAIL_USERNAME: ${{ secrets.SPRING_MAIL_USERNAME }}
+          SPRING_MAIL_PASSWORD: ${{ secrets.SPRING_MAIL_PASSWORD }}
+          STORE_PUBLIC_URL: ${{ vars.STORE_PUBLIC_URL }}
+          STORE_MAIL_FROM: ${{ vars.STORE_MAIL_FROM }}
+          STORE_SUPPORT_EMAIL: ${{ vars.STORE_SUPPORT_EMAIL }}
+          STORE_ADMIN_EMAIL: ${{ vars.STORE_ADMIN_EMAIL }}
+          STORE_ADMIN_PASSWORD: ${{ secrets.STORE_ADMIN_PASSWORD }}
+          STORE_ADMIN_TOTP_SECRET: ${{ secrets.STORE_ADMIN_TOTP_SECRET }}
+          STORE_SHIPPING_FEE: ${{ vars.STORE_SHIPPING_FEE }}
+          STORE_RETURN_FEE: ${{ vars.STORE_RETURN_FEE }}
+          STORE_DEMO_PAYMENT: ${{ vars.STORE_DEMO_PAYMENT || 'false' }}
+          STORE_SECURE_COOKIE: ${{ vars.STORE_SECURE_COOKIE || 'true' }}
+        run: bash .github/scripts/deploy-production.sh
