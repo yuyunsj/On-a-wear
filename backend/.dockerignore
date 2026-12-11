@@ -1,0 +1,4 @@
+.gradle
+build
+images
+**/__pycache__
