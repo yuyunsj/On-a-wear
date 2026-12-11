@@ -2,6 +2,7 @@ import { type MouseEvent, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { ProductSummary } from '../api/types'
 import { ModelViewer } from './ModelViewer'
+import { Price } from './Price'
 import { ProductImage } from './ProductImage'
 
 const DRAG_DISTANCE = 5
@@ -28,17 +29,16 @@ export function ProductCard({ product }: { product: ProductSummary }) {
     >
       <div className="relative overflow-hidden rounded-md">
         <div className="transition-transform duration-300 group-hover:scale-105">
-          <ProductImage src={product.thumbnailUrl} alt={product.name} />
+          <ProductImage src={product.image} alt={product.name} />
         </div>
         {product.modelUrl && hovered && <ModelViewer src={product.modelUrl} alt={`${product.name} 3D 모델`} />}
         {product.modelUrl && (
           <span className="absolute top-2 right-2 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold">3D</span>
         )}
       </div>
-      <p className="mt-2 text-xs text-neutral-500">{product.brand}</p>
-      <p className="text-sm">{product.name}</p>
+      <p className="mt-2 text-sm">{product.name}</p>
       <p className="mt-1 text-sm font-semibold">
-        {product.price.toLocaleString('ko-KR')}원
+        <Price price={product.price} originalPrice={product.originalPrice} />
         {product.soldOut && <span className="ml-2 font-normal text-red-600">품절</span>}
       </p>
     </Link>

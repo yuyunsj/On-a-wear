@@ -1,29 +1,26 @@
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  readonly fields?: Record<string, string>
+  readonly details?: unknown
 
-  constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
-    this.fields = fields
+    this.details = details
   }
 }
 
 type Init = { method?: string; body?: unknown; signal?: AbortSignal }
 
-function csrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/)
-  return match ? decodeURIComponent(match[1]!) : null
-}
-
 export async function api<T>(path: string, { method = 'GET', body, signal }: Init = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const token = csrfToken()
-  if (method !== 'GET' && token) headers['X-XSRF-TOKEN'] = token
+  if (method !== 'GET') {
+    const csrf = await api<{ headerName: string; token: string }>('/api/auth/csrf', { signal })
+    headers[csrf.headerName] = csrf.token
+  }
 
   let response: Response
   try {
@@ -42,7 +39,7 @@ export async function api<T>(path: string, { method = 'GET', body, signal }: Ini
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => undefined)
   if (!response.ok || data === undefined) {
-    throw new ApiError(response.status, data?.code ?? 'UNKNOWN', data?.message ?? '요청을 처리하지 못했습니다', data?.fields)
+    throw new ApiError(response.status, data?.code ?? 'UNKNOWN', data?.message ?? '요청을 처리하지 못했습니다', data?.details)
   }
   return data as T
 }

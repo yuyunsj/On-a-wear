@@ -9,7 +9,7 @@ import './index.css'
 const queryClient = new QueryClient()
 
 async function start() {
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV && import.meta.env.MODE !== 'server') {
     const { worker } = await import('./mocks/browser')
     await worker.start({ onUnhandledFrame: 'bypass' })
   }

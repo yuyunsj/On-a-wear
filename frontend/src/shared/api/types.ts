@@ -3,32 +3,50 @@ export type Category = { id: string; name: string }
 export type ProductSummary = {
   id: string
   name: string
-  brand: string
   price: number
-  thumbnailUrl: string | null
-  modelUrl: string | null
+  originalPrice?: number | null
+  image: string
   soldOut: boolean
+  modelUrl?: string | null
 }
 
-export type ProductOption = { id: string; color: string; size: string; availableQty: number }
+export type ProductOption = {
+  id: string
+  color: string
+  size: string
+  available: number
+  active: boolean
+}
 
-export type ProductDetail = ProductSummary & {
+export type Product = {
+  id: string
+  code: string
+  name: string
   categoryId: string
+  brand: string
+  keywords: string[]
+  price: number
+  originalPrice?: number | null
+  images: { url: string; wornSize: string | null }[]
   description: string
   material: string
   care: string
   shippingInfo: string
-  exchangeInfo: string
-  images: string[]
-  options: ProductOption[]
-  sizeChart: { measureGuide: string; rows: { size: string; values: Record<string, number> }[] }
-  wearingShots: { imageUrl: string; size: string }[]
+  measurementMethod: string
+  measurements: { size: string; dimensions: Record<string, number> }[]
+  published: boolean
+  createdAt: string
+  updatedAt: string
+  version: number
+  modelUrl?: string | null
 }
 
-export type Page<T> = {
-  items: T[]
+export type ProductDetail = { product: Product; options: ProductOption[] }
+
+export type ProductPage = {
+  items: ProductSummary[]
   page: number
   size: number
-  totalElements: number
-  totalPages: number
+  total: number
+  searchPrompt: boolean
 }

@@ -1,10 +1,11 @@
 import { type FormEvent, useState } from 'react'
-import { Link, Outlet, useNavigate } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { CategoryMenu } from './CategoryMenu'
 import { useHideOnScroll } from './useHideOnScroll'
 
 export function Layout() {
   const navigate = useNavigate()
+  const isHome = useLocation().pathname === '/'
   const [menuOpen, setMenuOpen] = useState(false)
   const hidden = useHideOnScroll() && !menuOpen
 
@@ -22,7 +23,7 @@ export function Layout() {
         className="sticky top-0 z-20 border-b border-neutral-200 bg-white transition-transform duration-300 has-[input:focus]:translate-y-0 has-[a:focus-visible]:translate-y-0 has-[button:focus-visible]:translate-y-0 data-[hidden=true]:-translate-y-full motion-reduce:transition-none"
       >
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-3">
-          <CategoryMenu open={menuOpen} onOpenChange={setMenuOpen} />
+          {isHome ? <div /> : <CategoryMenu open={menuOpen} onOpenChange={setMenuOpen} />}
           <Link to="/" className="text-lg font-bold tracking-tight">On-a-wear</Link>
           <div className="contents md:flex md:items-center md:justify-end md:gap-5">
             <form role="search" onSubmit={search} className="order-last col-span-3 md:order-none md:w-40 lg:w-64">

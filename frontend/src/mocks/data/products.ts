@@ -22,7 +22,7 @@ function makeOptions(id: string, categoryId: string, index: number): ProductOpti
   const sizes = categoryId === 'shoes' ? ['250', '260', '270'] : ['S', 'M', 'L']
   const colors = index % 2 === 0 ? ['black', 'white'] : ['navy', 'beige']
   return colors.flatMap((color, c) =>
-    sizes.map((size, s) => ({ id: `${id}-${color}-${size}`, color, size, availableQty: (index + c * 2 + s) % 6 })),
+    sizes.map((size, s) => ({ id: `${id}-${color}-${size}`, color, size, available: (index + c * 2 + s) % 6, active: true })),
   )
 }
 
@@ -43,36 +43,38 @@ export const products: MockProduct[] = categories.flatMap(({ id: categoryId }) =
     const sizes = categoryId === 'shoes' ? ['250', '260', '270'] : ['S', 'M', 'L']
     return {
       id,
+      code: id.toUpperCase(),
       name,
       brand: brands[serial % brands.length]!,
       price: prices[categoryId]! + (i % 4) * 5000,
-      thumbnailUrl: image,
       modelUrl: `/models/${categoryId}.glb`,
-      soldOut: false,
       categoryId,
       description: `${name}입니다. 매일 입기 좋은 기본 상품입니다.`,
       material: '면 100%',
       care: '30도 이하 찬물에서 단독 세탁해 주세요.',
       shippingInfo: '배송비 3,000원, 50,000원 이상 무료. 결제 후 2~3일 안에 출고합니다.',
-      exchangeInfo: '수령 후 7일 안에 교환·반품을 신청할 수 있습니다.',
-      images: [image],
+      images: [{ url: image, wornSize: i === 0 ? sizes[1]! : null }],
       options: makeOptions(id, categoryId, serial),
-      sizeChart: {
-        measureGuide: '제품을 평평하게 놓고 잰 값(cm)입니다.',
-        rows: sizes.map((size, step) => ({ size, values: measures(categoryId, step) })),
-      },
-      wearingShots: i === 0 ? [{ imageUrl: image, size: sizes[1]! }] : [],
-      visible: true,
+      measurementMethod: '제품을 평평하게 놓고 잰 값(cm)입니다.',
+      measurements: sizes.map((size, step) => ({ size, dimensions: measures(categoryId, step) })),
+      published: true,
       createdAt: new Date(Date.UTC(2026, 0, serial)).toISOString(),
+      updatedAt: new Date(Date.UTC(2026, 0, serial)).toISOString(),
+      version: 0,
       salesCount: (serial * 37) % 101,
       keywords: categoryId === 'bottom' ? ['바지', '데일리'] : ['데일리'],
     }
   }),
 )
 
-const soldOut = (p: MockProduct) => p.options.forEach((o) => (o.availableQty = 0))
+const soldOut = (p: MockProduct) => p.options.forEach((o) => (o.available = 0))
 soldOut(products[2]!)
 soldOut(products[11]!)
-products[5]!.visible = false
-Object.assign(products[17]!, { thumbnailUrl: null, modelUrl: null, images: [], wearingShots: [] })
+products[5]!.published = false
+Object.assign(products[17]!, { modelUrl: null, images: [] })
 products[24]!.options = []
+
+for (const i of [0, 4, 9, 14, 19, 23, 27, 29]) {
+  const product = products[i]!
+  product.originalPrice = product.price + (i % 3 === 0 ? 6000 : 15000)
+}

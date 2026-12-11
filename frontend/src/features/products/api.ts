@@ -1,6 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '../../shared/api/client'
-import type { Category, Page, ProductDetail, ProductSummary } from '../../shared/api/types'
+import type { Category, ProductDetail, ProductPage, ProductSummary } from '../../shared/api/types'
 
 export const useCategories = () =>
   useQuery({
@@ -11,9 +11,21 @@ export const useCategories = () =>
 export const useProducts = (search: URLSearchParams, enabled = true) =>
   useQuery({
     queryKey: ['products', search.toString()],
-    queryFn: ({ signal }) => api<Page<ProductSummary>>(`/api/products?${search}`, { signal }),
+    queryFn: ({ signal }) => api<ProductPage>(`/api/products?${search}`, { signal }),
     placeholderData: keepPreviousData,
     enabled,
+  })
+
+export const useProductFeed = (category: string) =>
+  useInfiniteQuery({
+    queryKey: ['product-feed', category],
+    queryFn: ({ pageParam, signal }) =>
+      api<ProductPage>(
+        `/api/products?${new URLSearchParams({ sort: 'newest', pageSize: '12', page: String(pageParam), ...(category && { category }) })}`,
+        { signal },
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page * last.size < last.total ? last.page + 1 : undefined),
   })
 
 export const useProductFilters = () =>
@@ -28,12 +40,11 @@ export const useProduct = (id: string) =>
     queryFn: ({ signal }) => api<ProductDetail>(`/api/products/${encodeURIComponent(id)}`, { signal }),
   })
 
-export function useRecommendations({ productId, categoryId }: { productId?: string; categoryId?: string }) {
-  const params = new URLSearchParams({ limit: '4' })
-  if (productId) params.set('productId', productId)
-  if (categoryId) params.set('categoryId', categoryId)
+export function useRecommendations(productId?: string) {
+  const path = productId ? `/api/products/${encodeURIComponent(productId)}/recommendations` : '/api/recommendations/home'
   return useQuery({
-    queryKey: ['recommendations', params.toString()],
-    queryFn: ({ signal }) => api<{ items: ProductSummary[] }>(`/api/recommendations?${params}`, { signal }),
+    queryKey: ['recommendations', path],
+    queryFn: ({ signal }) => api<ProductSummary[]>(path, { signal }),
+    select: (items) => items.slice(0, 4),
   })
 }

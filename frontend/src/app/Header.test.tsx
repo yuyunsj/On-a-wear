@@ -36,3 +36,9 @@ test('메뉴에서 고르면 닫히고 이동한다', async () => {
   expect(router.state.location.search).toBe('?category=shoes')
   expect(screen.getByRole('button', { name: '카테고리' })).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('홈에서는 분류 탭이 있으므로 헤더의 카테고리 버튼을 뺀다', async () => {
+  renderAt('/')
+  expect(await screen.findByRole('navigation', { name: '카테고리 바로가기' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '카테고리' })).not.toBeInTheDocument()
+})

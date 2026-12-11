@@ -2,18 +2,28 @@ import { api } from './client'
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  document.cookie = 'XSRF-TOKEN=; max-age=0'
 })
 
-test('POST에는 CSRF 헤더와 JSON 본문을 보낸다', async () => {
-  document.cookie = 'XSRF-TOKEN=abc'
-  const f = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }))
+test('변경 요청은 토큰을 받아 와서 알려준 헤더로 보낸다', async () => {
+  const f = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{"headerName":"X-CSRF-TOKEN","token":"abc"}'))
+    .mockResolvedValueOnce(new Response('{}'))
   vi.stubGlobal('fetch', f)
   await api('/api/x', { method: 'POST', body: { a: 1 } })
-  const [, init] = f.mock.calls[0]!
-  expect(new Headers(init.headers).get('X-XSRF-TOKEN')).toBe('abc')
+  expect(f.mock.calls[0]![0]).toBe('/api/auth/csrf')
+  const [path, init] = f.mock.calls[1]!
+  expect(path).toBe('/api/x')
+  expect(new Headers(init.headers).get('X-CSRF-TOKEN')).toBe('abc')
   expect(init.body).toBe('{"a":1}')
   expect(init.credentials).toBe('same-origin')
+})
+
+test('조회 요청은 토큰을 받지 않는다', async () => {
+  const f = vi.fn().mockResolvedValue(new Response('{}'))
+  vi.stubGlobal('fetch', f)
+  await api('/api/x')
+  expect(f).toHaveBeenCalledTimes(1)
 })
 
 test('204는 undefined', async () => {

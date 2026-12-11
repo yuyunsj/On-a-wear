@@ -5,12 +5,12 @@ import { ProductCard } from './ProductCard'
 
 vi.mock('@google/model-viewer', () => ({}))
 
-const withModel = { id: '1', name: '셔츠', brand: 'B', price: 1, thumbnailUrl: '/a.svg', soldOut: false, modelUrl: '/a.glb' }
+const withModel = { id: '1', name: '셔츠', price: 1, image: '/a.svg', soldOut: false, modelUrl: '/a.glb' }
 
 test('품절은 글자로 표시하고 이미지가 없으면 자리표시', () => {
   render(
     <MemoryRouter>
-      <ProductCard product={{ id: '1', name: '셔츠', brand: 'B', price: 39000, thumbnailUrl: null, modelUrl: null, soldOut: true }} />
+      <ProductCard product={{ id: '1', name: '셔츠', price: 39000, image: '', soldOut: true }} />
     </MemoryRouter>,
   )
   expect(screen.getByText('품절')).toBeInTheDocument()
