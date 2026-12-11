@@ -1,0 +1,44 @@
+name: Docker Compose smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/docker-compose.yml
+      - backend/**
+      - compose.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: compose-test
+    env:
+      BACKEND_PORT: ${{ vars.BACKEND_PORT || '8080' }}
+      MAIL_PORT: ${{ vars.MAIL_PORT || '8025' }}
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Run Docker Compose smoke test
+        env:
+          STORE_ADMIN_EMAIL: ${{ vars.STORE_ADMIN_EMAIL }}
+          STORE_ADMIN_PASSWORD: ${{ secrets.STORE_ADMIN_PASSWORD }}
+          STORE_ADMIN_TOTP_SECRET: ${{ secrets.STORE_ADMIN_TOTP_SECRET }}
+        run: |
+          : "${STORE_ADMIN_EMAIL:?Set the STORE_ADMIN_EMAIL environment variable in compose-test}"
+          : "${STORE_ADMIN_PASSWORD:?Set the STORE_ADMIN_PASSWORD environment secret in compose-test}"
+          : "${STORE_ADMIN_TOTP_SECRET:?Set the STORE_ADMIN_TOTP_SECRET environment secret in compose-test}"
+          docker compose up --build --detach
+          CHECK_API="http://127.0.0.1:${BACKEND_PORT}" CHECK_MAIL="http://127.0.0.1:${MAIL_PORT}" \
+            python3 backend/scripts/smoke.py
+
+      - name: Remove test containers and volumes
+        if: always()
+        run: docker compose down --volumes

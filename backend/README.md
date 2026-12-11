@@ -4,7 +4,7 @@ Java 21과 Spring Boot 백엔드, MongoDB 단일 노드 복제 세트, Mailpit �
 
 ## 로컬 실행
 
-저장소 루트에서 실행한다.
+기본 설정으로 시작하려면 저장소 루트에서 실행한다.
 
 ```sh
 docker compose up --build -d
@@ -15,11 +15,23 @@ docker compose logs -f backend
 - API의 기본 주소는 [http://localhost:8080/api](http://localhost:8080/api)다.
 - [Mailpit](http://localhost:8025)에서 주문·배송·신청 알림과 비밀번호 재설정 메일을 확인할 수 있다.
 - Colima에서 다른 Docker 컨텍스트가 활성화돼 있으면 `docker --context colima compose`를 사용한다.
-- `BACKEND_PORT`, `MAIL_PORT`, `STORE_PUBLIC_URL`은 루트의 `.env`에서 변경할 수 있다. 프런트엔드 개발 서버에서는 `/api`를 백엔드로 프록시하고 이메일 링크의 주소를 `STORE_PUBLIC_URL`에 지정한다.
+- 실제 API에 연결하려면 `frontend/`에서 `npm run dev:server`를 실행한다.
 
-## 관리자 계정
+## 환경 변수
 
-첫 관리자 계정을 만드는 데 필요한 값을 루트의 `.env`에 지정한다.
+공유 설정 예시는 저장소 루트의 [`.env.example`](../.env.example)에 있다. 기본값을 바꾸거나 관리자 로그인을 사용하려면 이 파일을 `compose.yaml`과 같은 위치에 `.env`로 복사해 값을 채운다. Docker Compose는 루트의 `.env`나 실행한 셸의 환경변수에서 실제 값을 읽는다. 비밀값이 든 `.env`와 로컬 환경 파일은 Git에서 제외된다.
+
+| 이름 | 로컬 기본값 | 용도 |
+| --- | --- | --- |
+| `BACKEND_PORT` | `8080` | Docker 백엔드 공개 포트와 Vite의 `/api` 프록시 |
+| `MAIL_PORT` | `8025` | Mailpit 웹 화면 포트 |
+| `STORE_PUBLIC_URL` | `http://localhost:5173` | 주문·비밀번호 재설정 이메일에 들어가는 프런트엔드 주소 |
+| `STORE_SHIPPING_FEE`, `STORE_RETURN_FEE` | 각각 `3000` | 원 단위 기본 배송비와 반품 회수비 |
+| `STORE_ADMIN_EMAIL`, `STORE_ADMIN_PASSWORD`, `STORE_ADMIN_TOTP_SECRET` | 비어 있음 | 첫 관리자 계정 생성 |
+
+### 관리자 계정
+
+첫 관리자 계정을 만들려면 루트의 `.env`에 아래 세 값을 모두 지정한다.
 
 ```dotenv
 STORE_ADMIN_EMAIL=admin@example.test
@@ -35,6 +47,20 @@ docker compose up -d backend
 ```
 
 관리자 로그인은 비밀번호 확인 뒤 6자리 TOTP 확인을 거친다. 시작 시 이미 등록된 이메일의 인증 정보는 그대로 유지된다. 로컬 테스트 메일함과 결제 시뮬레이터를 포함하는 Compose는 개발용 구성이다.
+
+## GitHub Actions 검증
+
+GitHub 저장소에서 **Settings → Environments → compose-test**를 열어 검증용 값을 관리한다. 이 환경은 `main` 브랜치에 연결되어 있다.
+
+| 저장 위치 | 이름 | 용도 |
+| --- | --- | --- |
+| Environment secrets | `STORE_ADMIN_PASSWORD`, `STORE_ADMIN_TOTP_SECRET` | Docker에서 생성하는 검증용 관리자의 비밀번호와 TOTP 키 |
+| Environment variables | `STORE_ADMIN_EMAIL` | 검증용 관리자 이메일 |
+| Environment variables | `BACKEND_PORT`, `MAIL_PORT` | GitHub 러너에서 통합 테스트가 접속할 포트 |
+
+[Docker Compose 워크플로](../.github/workflows/docker-compose.yml)는 `secrets`와 `vars`에서 값을 읽어 실행 단계의 환경변수로 전달한다. GitHub 러너에서 백엔드·MongoDB·Mailpit을 띄우고 [스모크 테스트](scripts/smoke.py)를 실행한 뒤 테스트 컨테이너와 볼륨을 정리한다.
+
+`main`에 워크플로, 백엔드 또는 Compose 설정 변경을 푸시하면 실행된다. 수동으로 실행하려면 GitHub의 **Actions → Docker Compose smoke test → Run workflow**에서 `main`을 선택한다. 이 환경의 자격증명은 통합 테스트 전용이며, 운영 비밀값은 배포 대상의 환경에서 관리한다.
 
 ## API
 
