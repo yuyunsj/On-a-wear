@@ -1,10 +1,15 @@
 import { type FormEvent, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { useMe } from '../features/auth/api'
+import { useCart } from '../features/cart/api'
+import { BagIcon, HeartIcon, UserIcon } from '../shared/ui/icons'
 import { CategoryMenu } from './CategoryMenu'
 import { useHideOnScroll } from './useHideOnScroll'
 
 export function Layout() {
   const navigate = useNavigate()
+  const { data: me } = useMe()
+  const count = useCart().data?.count ?? 0
   const isHome = useLocation().pathname === '/'
   const [menuOpen, setMenuOpen] = useState(false)
   const hidden = useHideOnScroll() && !menuOpen
@@ -35,9 +40,15 @@ export function Layout() {
                 className="w-full rounded-full bg-neutral-100 px-4 py-2 text-sm outline-offset-2"
               />
             </form>
-            <nav className="flex gap-3 justify-self-end text-sm whitespace-nowrap md:gap-4">
-              <Link to="/cart">장바구니</Link>
-              <Link to="/login">로그인</Link>
+            <nav className="flex gap-3.5 justify-self-end md:gap-4">
+              <Link to="/wishlist" aria-label="찜" title="찜"><HeartIcon /></Link>
+              <Link to="/cart" aria-label={count ? `장바구니 ${count}개` : '장바구니'} title="장바구니" className="relative">
+                <BagIcon />
+                {count > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-4 rounded-full bg-neutral-900 px-1 text-center text-[10px] leading-4 font-semibold text-white">{count}</span>
+                )}
+              </Link>
+              <Link to={me ? '/mypage' : '/login'} aria-label={me ? '마이페이지' : '로그인'} title={me ? '마이페이지' : '로그인'}><UserIcon /></Link>
             </nav>
           </div>
         </div>

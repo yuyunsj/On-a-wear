@@ -4,6 +4,7 @@ import type { ProductSummary } from '../api/types'
 import { ModelViewer } from './ModelViewer'
 import { Price } from './Price'
 import { ProductImage } from './ProductImage'
+import { WishButton } from './WishButton'
 
 const DRAG_DISTANCE = 5
 
@@ -18,12 +19,15 @@ export function ProductCard({ product }: { product: ProductSummary }) {
   }
 
   return (
+    <div
+      className="group relative"
+      onPointerEnter={(event) => event.pointerType === 'mouse' && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+    >
     <Link
       to={`/products/${product.id}`}
       draggable={false}
-      className="group block"
-      onPointerEnter={(event) => event.pointerType === 'mouse' && setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
+      className="block"
       onPointerDownCapture={(event) => (start.current = { x: event.clientX, y: event.clientY })}
       onClick={ignoreDrag}
     >
@@ -42,5 +46,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
         {product.soldOut && <span className="ml-2 font-normal text-red-600">품절</span>}
       </p>
     </Link>
+      <WishButton id={product.id} name={product.name} className="absolute top-2 left-2" />
+    </div>
   )
 }

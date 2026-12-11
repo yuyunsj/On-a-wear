@@ -52,7 +52,7 @@ export const products: MockProduct[] = categories.flatMap(({ id: categoryId }) =
       description: `${name}입니다. 매일 입기 좋은 기본 상품입니다.`,
       material: '면 100%',
       care: '30도 이하 찬물에서 단독 세탁해 주세요.',
-      shippingInfo: '배송비 3,000원, 50,000원 이상 무료. 결제 후 2~3일 안에 출고합니다.',
+      shippingInfo: '배송비 3,000원. 결제 후 2~3일 안에 출고합니다.',
       images: [{ url: image, wornSize: i === 0 ? sizes[1]! : null }],
       options: makeOptions(id, categoryId, serial),
       measurementMethod: '제품을 평평하게 놓고 잰 값(cm)입니다.',

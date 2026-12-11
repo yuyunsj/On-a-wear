@@ -50,3 +50,62 @@ export type ProductPage = {
   total: number
   searchPrompt: boolean
 }
+
+export type Profile = { id: string; email: string; name: string; phone: string | null }
+
+export type OrderStatus = 'PAID' | 'PREPARING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
+
+export type OrderSummary = {
+  id: string
+  createdAt: string
+  representativeProduct: string
+  total: number
+  refunded: number
+  status: OrderStatus
+}
+
+export type OrderLine = {
+  id: string
+  productId: string
+  name: string
+  color: string
+  size: string
+  quantity: number
+  unitPrice: number
+  cancelled: number
+  returned: number
+  exchanged: number
+  sourceRequestId: string | null
+}
+
+export type OrderDetail = {
+  id: string
+  createdAt: string
+  status: OrderStatus
+  lines: OrderLine[]
+  total: number
+  shippingFee: number
+  refunded: number
+  destination: { recipient: string; phone: string; postcode: string; address: string; detail: string; memo: string }
+  shipment: { carrier: string; trackingNumber: string; shippedAt: string | null; deliveredAt: string | null } | null
+}
+
+export type CartItem = {
+  optionId: string
+  productId: string | null
+  name: string
+  color: string | null
+  size: string | null
+  image: string | null
+  quantity: number
+  available: number
+  unitPrice: number
+  amount: number
+  selected: boolean
+  status: 'AVAILABLE' | 'ADJUST_QUANTITY' | 'SOLD_OUT' | 'UNAVAILABLE'
+  priceChanged: boolean
+}
+
+export type CartView = { items: CartItem[]; selectedItemsTotal: number; shippingFee: number; count: number }
+
+export type RestockAlert = { optionId: string; productId: string; name: string; color: string; size: string; available: number }

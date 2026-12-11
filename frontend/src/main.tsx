@@ -1,12 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
+import { createQueryClient } from './app/queryClient'
 import { routes } from './app/router'
 import './index.css'
 
-const queryClient = new QueryClient()
+const queryClient = createQueryClient()
 
 async function start() {
   if (import.meta.env.DEV && import.meta.env.MODE !== 'server') {

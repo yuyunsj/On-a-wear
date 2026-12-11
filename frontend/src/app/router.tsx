@@ -1,5 +1,18 @@
 import type { RouteObject } from 'react-router'
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
+import { LoginPage } from '../features/auth/LoginPage'
+import { CartPage } from '../features/cart/CartPage'
+import { RequireMember } from '../features/auth/RequireMember'
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
+import { SignupPage } from '../features/auth/SignupPage'
+import { MyPageLayout } from '../features/mypage/MyPageLayout'
+import { OrderPage } from '../features/mypage/OrderPage'
+import { OrdersPage } from '../features/mypage/OrdersPage'
+import { ProfilePage } from '../features/mypage/ProfilePage'
 import { HomePage } from '../features/products/HomePage'
+import { ProductPage } from '../features/products/ProductPage'
+import { RestockPage } from '../features/restock/RestockPage'
+import { WishlistPage } from '../features/wishlist/WishlistPage'
 import { ComingSoon } from './ComingSoon'
 import { Layout } from './Layout'
 import { NotFound } from './NotFound'
@@ -9,10 +22,37 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { path: '/', element: <HomePage /> },
-      ...['/products', '/products/:productId', '/search', '/cart', '/login'].map((path) => ({
+      ...['/products', '/search'].map((path) => ({
         path,
         element: <ComingSoon />,
       })),
+      { path: '/products/:productId', element: <ProductPage /> },
+      {
+        element: <RequireMember />,
+        children: [
+          { path: '/cart', element: <CartPage /> },
+          { path: '/wishlist', element: <WishlistPage /> },
+        ],
+      },
+      { path: '/login', element: <LoginPage /> },
+      { path: '/signup', element: <SignupPage /> },
+      { path: '/password/forgot', element: <ForgotPasswordPage /> },
+      { path: '/password/reset', element: <ResetPasswordPage /> },
+      {
+        element: <RequireMember />,
+        children: [
+          {
+            path: '/mypage',
+            element: <MyPageLayout />,
+            children: [
+              { index: true, element: <OrdersPage /> },
+              { path: 'orders/:orderId', element: <OrderPage /> },
+              { path: 'restock', element: <RestockPage /> },
+              { path: 'profile', element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
       { path: '/support', element: <ComingSoon /> },
       { path: '/terms', element: <ComingSoon /> },
       { path: '/privacy', element: <ComingSoon /> },

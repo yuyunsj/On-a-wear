@@ -34,3 +34,22 @@
 
 - 상품과 상품 목록 응답에 `originalPrice`(정가, 없으면 null)를 추가한다. `price`는 지금처럼 실제 판매가이며 장바구니·주문 금액 계산은 바뀌지 않는다.
 - 관리자 상품 등록·수정에서 정가를 입력할 수 있어야 한다.
+
+## 환경변수
+
+- `frontend/.env.example`을 `.env`로 복사해 쓴다. `.env`는 커밋하지 않는다.
+- `BACKEND_URL`: `npm run dev:server`에서 `/api` 요청을 보낼 백엔드 주소. 기본값 `http://localhost:8080`.
+- `VITE_`로 시작하는 값은 브라우저에 그대로 공개되므로 비밀번호나 키를 넣지 않는다.
+
+## 회원·마이페이지
+
+- 가짜 서버의 예시 계정은 `src/mocks/account.ts`에 있다. 재설정 메일 대신 링크를 브라우저 콘솔에 찍는다.
+- 백엔드의 `DELETE /me`는 진행 중인 주문이 있어도 탈퇴된다. 명세(S08)대로 막으려면 백엔드에서 확인해야 한다.
+
+## 백엔드에 추가로 필요한 것: 재입고 알림
+
+- `GET /api/me/restock-alerts` → `[{optionId, productId, name, color, size, available}]`
+- `POST /api/me/restock-alerts` 본문 `{optionId}` → 204. 같은 옵션을 다시 보내도 204.
+- `DELETE /api/me/restock-alerts/{optionId}` → 204
+- 품절 옵션의 재고가 다시 생기면 신청자에게 메일을 보내고 신청을 지운다. 상품 주소는 `{STORE_PUBLIC_URL}/products/{productId}`.
+- 구현 전에는 화면에 "아직 알림을 신청할 수 없어요"가 보인다.

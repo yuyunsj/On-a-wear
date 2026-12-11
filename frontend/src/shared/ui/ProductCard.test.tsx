@@ -1,11 +1,19 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render as renderUi, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { createMemoryRouter, MemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
+import { createQueryClient } from '../../app/queryClient'
 import { ProductCard } from './ProductCard'
 
 vi.mock('@google/model-viewer', () => ({}))
 
 const withModel = { id: '1', name: '셔츠', price: 1, image: '/a.svg', soldOut: false, modelUrl: '/a.glb' }
+
+function render(ui: ReactNode) {
+  const client = createQueryClient(false)
+  return renderUi(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+}
 
 test('품절은 글자로 표시하고 이미지가 없으면 자리표시', () => {
   render(

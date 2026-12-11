@@ -1,4 +1,4 @@
-const won = (value: number) => `${value.toLocaleString('ko-KR')}원`
+import { won } from '../won'
 
 export function Price({ price, originalPrice }: { price: number; originalPrice?: number | null }) {
   const rate = originalPrice ? Math.floor(((originalPrice - price) / originalPrice) * 100) : 0

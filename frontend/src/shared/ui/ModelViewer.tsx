@@ -1,6 +1,6 @@
 import { createElement, useEffect, useState } from 'react'
 
-export function ModelViewer({ src, alt }: { src: string; alt: string }) {
+export function ModelViewer({ src, alt, zoom }: { src: string; alt: string; zoom?: boolean }) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const [loaded, setLoaded] = useState(false)
 
@@ -23,7 +23,7 @@ export function ModelViewer({ src, alt }: { src: string; alt: string }) {
     'auto-rotate-delay': '0',
     'rotation-per-second': '60deg',
     'camera-controls': '',
-    'disable-zoom': '',
+    ...(!zoom && { 'disable-zoom': '' }),
     'touch-action': 'pan-y',
     'interaction-prompt': 'none',
     style: { '--progress-bar-color': 'transparent' },
