@@ -12,6 +12,8 @@ export function MyPageLayout() {
         <NavLink to="/mypage" className={() => tab({ isActive: pathname === '/mypage' || pathname.startsWith('/mypage/orders') })}>주문 내역</NavLink>
         <NavLink to="/mypage/restock" className={tab}>재입고 알림</NavLink>
         <NavLink to="/mypage/profile" className={tab}>회원정보</NavLink>
+        <NavLink to="/mypage/reviews" className={tab}>리뷰 관리</NavLink>
+        <NavLink to="/mypage/addresses" className={tab}>배송지 관리</NavLink>
       </nav>
       <Outlet />
     </div>

@@ -2,9 +2,14 @@
 
 @theme {
   --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Pretendard Variable", Pretendard, sans-serif;
+  --color-canvas: #FAF9F6;
+  --color-surface: #FFFFFF;
+  --color-ink: #141413;
+  --color-muted: #73706A;
+  --color-line: #E8E5DF;
+  --color-accent: #1D4ED8;
 }
 
-body {
-  @apply bg-white text-neutral-900 antialiased;
-  word-break: keep-all;
-}
+body { @apply bg-[#FAF9F6] text-[#141413] antialiased; word-break: keep-all; }
+.tabular-nums { font-variant-numeric: tabular-nums; }

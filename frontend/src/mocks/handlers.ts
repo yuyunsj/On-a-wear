@@ -4,6 +4,8 @@ import { checkoutHandlers } from './checkout'
 import { shopHandlers } from './shop'
 import { type CatalogQuery, recommend, searchProducts, toDetail } from './catalog'
 import { categories, products } from './data/products'
+import { reviewHandlers } from './reviews'
+import { extraHandlers } from './extra'
 
 const price = (value: string | null) => (value === null || value === '' ? undefined : Number(value))
 
@@ -35,7 +37,11 @@ export const handlers = [
   ...accountHandlers,
   ...shopHandlers,
   ...checkoutHandlers,
+  ...reviewHandlers,
+  ...extraHandlers,
   http.get('/api/auth/csrf', () => HttpResponse.json({ headerName: 'X-CSRF-TOKEN', token: 'mock-token' })),
+  http.get('/api/support', () => HttpResponse.json({ email: 'support@onawear.test', hours: '평일 10:00–17:00' })),
+  http.get('/api/campaigns/:slug', ({ params }) => HttpResponse.json({ title: `${String(params.slug)} 캠페인`, description: '새로운 시즌 큐레이션', active: true })),
   http.get('/api/categories', () => HttpResponse.json([...categories].sort((a, b) => a.name.localeCompare(b.name, 'ko')))),
   http.get('/api/products', ({ request }) => HttpResponse.json(searchProducts(products, readQuery(request.url)))),
   http.get('/api/products/filters', () => {

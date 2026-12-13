@@ -518,11 +518,12 @@ class CatalogController {
 
     @GetMapping("/images/{name}")
     ResponseEntity<FileSystemResource> image(@PathVariable String name) {
-        if (!name.matches("[a-f0-9-]{36}\\.(jpg|png)")) throw missing();
+        if (!name.matches("[a-f0-9-]{36}\\.(jpg|png|webp)")) throw missing();
         Path file = Path.of(settings.imageDirectory()).resolve(name);
         if (!Files.isRegularFile(file)) throw missing();
-        return ResponseEntity.ok().contentType(name.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
-                .body(new FileSystemResource(file));
+        MediaType type = name.endsWith(".png") ? MediaType.IMAGE_PNG
+                : name.endsWith(".webp") ? MediaType.parseMediaType("image/webp") : MediaType.IMAGE_JPEG;
+        return ResponseEntity.ok().contentType(type).body(new FileSystemResource(file));
     }
 
     @GetMapping("/support")

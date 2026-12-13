@@ -1,6 +1,7 @@
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { Retry } from '../../shared/ui/Retry'
 import { won } from '../../shared/won'
+import { CheckoutSteps } from '../../shared/ui/CheckoutSteps'
 import { useDemoOutcome, usePaymentStatus } from './api'
 import { Message, primary } from './Message'
 
@@ -22,7 +23,9 @@ export function PayPage() {
     outcome.mutate({ attemptId: attemptId!, outcome: value }, { onSuccess: () => navigate(result, { replace: true }) })
 
   return (
-    <Message title="테스트 결제">
+    <>
+      <CheckoutSteps current={2} />
+      <Message title="테스트 결제">
       <p className="text-2xl font-semibold">{won(amount)}</p>
       <p className="text-neutral-500">결제대행사 화면을 대신해요. 실제 돈은 빠지지 않아요.</p>
       <button type="button" className={primary} disabled={outcome.isPending} onClick={() => finish('APPROVED')}>결제 승인</button>
@@ -30,5 +33,6 @@ export function PayPage() {
       <button type="button" className={secondary} disabled={outcome.isPending} onClick={() => finish('CANCELLED')}>결제 취소</button>
       {outcome.error && <p role="alert" className="text-red-600">{outcome.error.message}</p>}
     </Message>
+    </>
   )
 }

@@ -31,6 +31,7 @@ jobs:
           STORE_ADMIN_EMAIL: ${{ vars.STORE_ADMIN_EMAIL }}
           STORE_ADMIN_PASSWORD: ${{ secrets.STORE_ADMIN_PASSWORD }}
           STORE_ADMIN_TOTP_SECRET: ${{ secrets.STORE_ADMIN_TOTP_SECRET }}
+          STORE_SEED_SAMPLE_DATA: "false"
         run: |
           : "${STORE_ADMIN_EMAIL:?Set the STORE_ADMIN_EMAIL environment variable in compose-test}"
           : "${STORE_ADMIN_PASSWORD:?Set the STORE_ADMIN_PASSWORD environment secret in compose-test}"

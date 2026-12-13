@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import type { CartItem } from '../../shared/api/types'
 import { buttonClass } from '../../shared/ui/Field'
 import { ProductImage } from '../../shared/ui/ProductImage'
+import { CheckoutSteps } from '../../shared/ui/CheckoutSteps'
 import { Retry } from '../../shared/ui/Retry'
 import { won } from '../../shared/won'
 import { useCreateCheckout } from '../checkout/api'
@@ -45,6 +46,7 @@ export function CartPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
+      <CheckoutSteps current={0} />
       <h1 className="mb-6 text-xl font-semibold">장바구니</h1>
       {notice && <p role="status" className="mb-4 rounded-md bg-neutral-100 px-3 py-2 text-sm">{notice}</p>}
       {items.length === 0 ? (
