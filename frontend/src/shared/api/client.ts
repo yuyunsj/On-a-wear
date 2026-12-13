@@ -38,8 +38,12 @@ export async function api<T>(path: string, { method = 'GET', body, signal }: Ini
 
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => undefined)
-  if (!response.ok || data === undefined) {
-    throw new ApiError(response.status, data?.code ?? 'UNKNOWN', data?.message ?? '요청을 처리하지 못했습니다', data?.details)
+  if (!response.ok) {
+    const message = data?.message ?? (response.status >= 500 ? '서버 오류가 발생했습니다' : '요청을 처리하지 못했습니다')
+    throw new ApiError(response.status, data?.code ?? 'UNKNOWN', message, data?.details)
+  }
+  if (data === undefined) {
+    throw new ApiError(response.status, 'INVALID_RESPONSE', '응답을 처리하지 못했습니다')
   }
   return data as T
 }

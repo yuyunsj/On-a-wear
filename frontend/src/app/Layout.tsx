@@ -9,7 +9,7 @@ import { useHideOnScroll } from './useHideOnScroll'
 export function Layout() {
   const navigate = useNavigate()
   const { data: me } = useMe()
-  const count = useCart().data?.count ?? 0
+  const count = useCart(Boolean(me)).data?.count ?? 0
   const { pathname } = useLocation()
   const isHome = pathname === '/'
   const [menuOpen, setMenuOpen] = useState(false)

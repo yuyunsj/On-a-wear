@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
 import static com.onawear.store.ApiFailure.*;
@@ -20,15 +22,24 @@ class Inventory {
 
     Option change(Option option, int stockDelta, int reservedDelta, String type, String subject, String actor, String reason) {
         int previousAvailable = option.available();
-        long stock = (long) option.stock + stockDelta;
-        long reserved = (long) option.reserved + reservedDelta;
+        int previousStock = option.stock;
+        int previousReserved = option.reserved;
+        long stock = (long) previousStock + stockDelta;
+        long reserved = (long) previousReserved + reservedDelta;
         if (stock < reserved || reserved < 0 || stock > 100_000_000) {
+            throw conflict("STOCK_CONFLICT", "현재 재고와 예약 수량을 확인해 주세요.", option.available());
+        }
+        Query query = Query.query(Criteria.where("_id").is(option.id)
+                .and("version").is(option.version)
+                .and("stock").is(previousStock)
+                .and("reserved").is(previousReserved));
+        Update update = new Update().inc("stock", stockDelta).inc("reserved", reservedDelta).inc("version", 1);
+        if (store.mongo.updateFirst(query, update, Option.class).getMatchedCount() == 0) {
             throw conflict("STOCK_CONFLICT", "현재 재고와 예약 수량을 확인해 주세요.", option.available());
         }
         option.stock = (int) stock;
         option.reserved = (int) reserved;
         option.version++;
-        store.save(option);
         StockMovement movement = new StockMovement();
         movement.optionId = option.id;
         movement.type = type;

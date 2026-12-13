@@ -5,7 +5,8 @@ COPY --chown=gradle:gradle src ./src
 RUN --mount=type=cache,target=/home/gradle/.gradle,uid=1000,gid=1000 gradle --no-daemon bootJar
 
 FROM eclipse-temurin:21-jre
-RUN groupadd --system app && useradd --system --gid app app && mkdir -p /app/images && chown app:app /app/images
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app && useradd --system --gid app app && mkdir -p /app/images && chown app:app /app/images
 WORKDIR /app
 COPY --from=build /home/gradle/project/build/libs/app.jar /app/app.jar
 USER app

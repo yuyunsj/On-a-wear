@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../shared/api/client'
 import type { CartView } from '../../shared/api/types'
 
-export const useCart = () => useQuery({ queryKey: ['cart'], queryFn: ({ signal }) => api<CartView>('/api/cart', { signal }) })
+export const useCart = (enabled = true) =>
+  useQuery({ queryKey: ['cart'], queryFn: ({ signal }) => api<CartView>('/api/cart', { signal }), enabled })
 
 function useCartMutation<T>(request: (input: T) => Promise<CartView>) {
   const client = useQueryClient()

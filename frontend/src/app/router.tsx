@@ -18,12 +18,14 @@ import { ProductPage } from '../features/products/ProductPage'
 import { RestockPage } from '../features/restock/RestockPage'
 import { WishlistPage } from '../features/wishlist/WishlistPage'
 import { ComingSoon } from './ComingSoon'
+import { RouteErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
 import { NotFound } from './NotFound'
 
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/products', element: <CatalogPage key="catalog" /> },

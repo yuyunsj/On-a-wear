@@ -166,11 +166,17 @@ class CartService {
             if (guest.mergedInto != null) return guest.mergedInto.equals(customerId);
             if (guest.lines.isEmpty()) return false;
             Cart customer = document(customerId);
-            guest.lines.forEach((optionId, addition) -> customer.lines.merge(optionId, addition, (existing, extra) -> {
-                existing.quantity += extra.quantity;
-                existing.selected = existing.selected || extra.selected;
-                return existing;
-            }));
+            guest.lines.forEach((optionId, addition) -> {
+                if (customer.lines.size() >= 100 && !customer.lines.containsKey(optionId)) return;
+                CartLine existing = customer.lines.get(optionId);
+                if (existing == null) {
+                    addition.quantity = Math.min(99, addition.quantity);
+                    customer.lines.put(optionId, addition);
+                } else {
+                    existing.quantity = (int) Math.min(99L, (long) existing.quantity + addition.quantity);
+                    existing.selected = existing.selected || addition.selected;
+                }
+            });
             guest.lines.clear();
             guest.mergedInto = customerId;
             store.save(guest);
