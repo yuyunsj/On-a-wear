@@ -3,12 +3,14 @@ import { ApiError } from '../../shared/api/client'
 import { Retry } from '../../shared/ui/Retry'
 import { won } from '../../shared/won'
 import { useOrder } from './api'
+import { useRequests } from '../requests/api'
 import { date, orderStatus } from './status'
 
 const back = <Link to="/mypage" className="mt-6 inline-block text-sm underline">주문 내역으로</Link>
 
 export function OrderPage() {
   const order = useOrder(useParams().orderId!)
+  const requests = useRequests(useParams().orderId!)
 
   if (order.isPending) return <p className="py-16 text-center text-sm text-neutral-500">불러오는 중</p>
   if (order.isError) {
@@ -31,6 +33,8 @@ export function OrderPage() {
   return (
     <section>
       <h2 className="text-lg font-semibold">주문 상세</h2>
+      <Link to={`/mypage/orders/${id}/requests/new`} className="mt-3 inline-block text-sm underline">취소·교환·반품 신청</Link>
+      {requests.data && <ul className="mt-3 text-sm">{requests.data.map((req) => <li key={String(req)}><Link to={`/mypage/orders/${id}/requests/${String(req)}`} className="underline">신청 내역</Link></li>)}</ul>}
       <p className="mt-1 text-xs text-neutral-500">{date(createdAt)} · {id} · {orderStatus[status]}</p>
       <ul className="mt-4 divide-y divide-neutral-200 border-y border-neutral-200">
         {lines.map((line) => (
@@ -43,6 +47,7 @@ export function OrderPage() {
                 {line.cancelled > 0 && ` · 취소 ${line.cancelled}개`}
                 {line.returned > 0 && ` · 반품 ${line.returned}개`}
               </p>
+              {status === 'DELIVERED' && <Link to="/mypage/reviews" className="mt-2 inline-block text-xs font-semibold underline">리뷰 작성</Link>}
             </div>
             <p className="font-semibold whitespace-nowrap">{won(line.unitPrice * line.quantity)}</p>
           </li>

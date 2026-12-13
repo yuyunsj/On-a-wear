@@ -70,7 +70,15 @@ class Store {
         index(Audit.class, ascending("subjectId").on("createdAt", Sort.Direction.ASC));
         index(Job.class, ascending("status").on("nextRun", Sort.Direction.ASC));
         index(Job.class, ascending("status").on("leaseUntil", Sort.Direction.ASC));
-        for (Class<?> type : List.of(Category.class, Campaign.class, Cart.class, Checkout.class, DemoTransaction.class)) {
+        index(Review.class, ascending("orderId").on("orderLineId", Sort.Direction.ASC).unique());
+        index(Review.class, ascending("productId").on("createdAt", Sort.Direction.DESC));
+        index(Review.class, ascending("productId").on("hasPhotos", Sort.Direction.ASC)
+                .on("createdAt", Sort.Direction.DESC));
+        index(Review.class, ascending("customerId").on("createdAt", Sort.Direction.DESC));
+        index(Address.class, ascending("customerId").on("isDefault", Sort.Direction.DESC)
+                .on("createdAt", Sort.Direction.DESC));
+        for (Class<?> type : List.of(Category.class, Campaign.class, Cart.class, Checkout.class, Review.class,
+                Address.class, DemoTransaction.class)) {
             if (!mongo.collectionExists(type)) {
                 try {
                     mongo.createCollection(type);

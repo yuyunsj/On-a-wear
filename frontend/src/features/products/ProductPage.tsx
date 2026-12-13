@@ -14,6 +14,9 @@ import { useAddToCart } from '../cart/api'
 import { unsupported, useRestockAlerts, useToggleRestock } from '../restock/api'
 import { useProduct } from './api'
 import { Recommendations } from './Recommendations'
+import { ProductReviews } from '../reviews/ProductReviews'
+import { ProductDetailSkeleton } from '../../shared/ui/Skeleton'
+import { useToast } from '../../shared/ui/Toast'
 
 const choice =
   'min-w-14 rounded-md border border-neutral-300 px-3 py-2 text-sm hover:border-neutral-900 aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white'
@@ -27,7 +30,7 @@ export function ProductPage() {
 function ProductLoader({ id }: { id: string }) {
   const product = useProduct(id)
 
-  if (product.isPending) return <p className="py-24 text-center text-sm text-neutral-500">불러오는 중</p>
+  if (product.isPending) return <ProductDetailSkeleton />
   if (product.isError) {
     const gone = product.error instanceof ApiError && product.error.status >= 400 && product.error.status < 500
     if (!gone) return <Retry onRetry={product.refetch} />
@@ -54,8 +57,8 @@ function Gallery({ detail: { product } }: { detail: ProductDetail }) {
       {tabs.length > 1 && (
         <div className="mt-3 flex gap-2">
           {tabs.map((tab) => (
-            <button key={tab} type="button" aria-pressed={view === tab} onClick={() => setView(tab)} className={choice}>
-              {tab === -1 ? '3D' : `사진 ${tab + 1}`}
+            <button key={tab} type="button" aria-label={tab === -1 ? '3D' : `사진 ${tab + 1}`} aria-pressed={view === tab} onClick={() => setView(tab)} className={`${choice} overflow-hidden p-0`}>
+              {tab === -1 ? <span className="grid size-14 place-items-center">3D</span> : <ProductImage src={product.images[tab]?.url ?? ''} alt="" />}
             </button>
           ))}
         </div>
@@ -70,6 +73,7 @@ function ProductView({ detail }: { detail: ProductDetail }) {
   const add = useAddToCart()
   const alerts = useRestockAlerts(!!member.me)
   const restock = useToggleRestock()
+  const { show } = useToast()
   const [color, setColor] = useState('')
   const [size, setSize] = useState('')
   const [quantity, setQuantity] = useState(1)
@@ -93,12 +97,12 @@ function ProductView({ detail }: { detail: ProductDetail }) {
   const available = add.error instanceof ApiError ? (add.error.details as { available?: number } | undefined)?.available : undefined
   const addError = add.error && (available === undefined ? add.error.message : `구매 가능 수량은 ${available}개예요`)
 
-  const notify = () => member.run(() => restock.mutate({ optionId: option!.id, on: !subscribed }))
+  const notify = () => member.run(() => restock.mutate({ optionId: option!.id, on: !subscribed }, { onSuccess: () => show(subscribed ? '재입고 알림을 해제했어요' : '재입고 알림을 신청했어요') }))
 
   return (
     <>
-      <div className="grid gap-8 md:grid-cols-2">
-        <Gallery detail={detail} />
+      <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
+        <div className="lg:sticky lg:top-24"><Gallery detail={detail} /></div>
         <div>
           <p className="text-xs text-neutral-500">{product.brand}</p>
           <div className="flex items-start justify-between gap-3">
@@ -154,7 +158,7 @@ function ProductView({ detail }: { detail: ProductDetail }) {
                     </div>
                     <p className="text-sm">예상 금액 <strong className="ml-1 text-lg">{won(product.price * quantity)}</strong></p>
                   </div>
-                  <button type="button" className={`${buttonClass} mt-4`} disabled={!option || add.isPending} onClick={() => member.run(() => add.mutate({ optionId: option!.id, quantity }))}>
+                  <button type="button" className={`${buttonClass} mt-4`} disabled={!option || add.isPending} onClick={() => member.run(() => add.mutate({ optionId: option!.id, quantity }, { onSuccess: () => show('장바구니에 담았어요') }))}>
                     장바구니 담기
                   </button>
                   {add.isSuccess && (
@@ -206,6 +210,7 @@ function ProductView({ detail }: { detail: ProductDetail }) {
         </div>
       </div>
       <Recommendations productId={product.id} />
+      <ProductReviews productId={product.id} />
       {member.prompt}
     </>
   )

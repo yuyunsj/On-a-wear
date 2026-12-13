@@ -14,7 +14,7 @@ const choose = async (label: string, option: string) =>
 test('전체 상품을 12개씩 보여주고 페이지를 넘긴다', async () => {
   const router = renderAt('/products')
   expect(await screen.findByRole('heading', { name: '전체 상품' })).toBeInTheDocument()
-  expect(await screen.findByText('상품 29개')).toBeInTheDocument()
+  expect(await screen.findByText('상품 34개')).toBeInTheDocument()
   expect(await cards()).toHaveLength(12)
   expect(screen.getByText('1 / 3')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '이전' })).toBeDisabled()
@@ -60,7 +60,7 @@ test('결과가 없으면 필터를 초기화할 수 있다', async () => {
   const router = renderAt('/products?minPrice=999999')
   expect(await screen.findByText('조건에 맞는 상품이 없어요')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '필터 초기화' }))
-  expect(await screen.findByText('상품 29개')).toBeInTheDocument()
+  expect(await screen.findByText('상품 34개')).toBeInTheDocument()
   expect(router.state.location.search).toBe('')
 })
 
@@ -76,7 +76,7 @@ test('상세에 갔다가 돌아오면 조건과 페이지가 그대로다', asy
 test('필터 목록을 못 받으면 색상·사이즈만 숨긴다', async () => {
   server.use(http.get('/api/products/filters', () => new HttpResponse(null, { status: 404 })))
   renderAt('/products')
-  expect(await screen.findByText('상품 29개')).toBeInTheDocument()
+  expect(await screen.findByText('상품 34개')).toBeInTheDocument()
   expect(screen.queryByLabelText('색상')).not.toBeInTheDocument()
   expect(screen.getByLabelText('정렬')).toBeInTheDocument()
 })

@@ -43,7 +43,10 @@ class SecurityConfiguration {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/admin/auth/login", "/api/admin/auth/mfa/verify").permitAll()
+                        .requestMatchers("/api/products/*/reviews", "/api/products/*/reviews/summary").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/me/review-images", "/api/me/reviews/**",
+                                "/api/me/orders/*/reviews", "/api/reviews/*/helpful").hasRole("CUSTOMER")
                         .requestMatchers("/api/me", "/api/me/**", "/api/checkouts/**", "/api/demo/**").hasRole("CUSTOMER")
                         .anyRequest().permitAll())
                 .exceptionHandling(errors -> errors

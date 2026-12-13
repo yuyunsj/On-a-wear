@@ -1,0 +1,2 @@
+import { useMyReviews } from './api'
+export function MyReviewsPage() { const reviews=useMyReviews(); if(reviews.isPending)return <p>불러오는 중</p>; return <section><h2 className="text-lg font-semibold">리뷰 관리</h2><div className="divide-y">{reviews.data?.items.map(r=><article key={r.id} className="py-4"><p>{'★'.repeat(r.rating)} · {r.optionColor} / {r.optionSize}</p><p className="mt-2 text-sm">{r.content}</p></article>)}</div></section> }

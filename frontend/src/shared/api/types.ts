@@ -108,6 +108,10 @@ export type CartItem = {
 
 export type CartView = { items: CartItem[]; selectedItemsTotal: number; shippingFee: number; count: number }
 
+export type ReviewFit = 'SMALL' | 'TRUE_TO_SIZE' | 'LARGE'
+export type ReviewPhoto = { reviewId: string; url: string; authorName: string; optionColor: string; optionSize: string; rating: number; fit: ReviewFit; heightCm: number | null; weightKg: number | null; content: string }
+export type ReviewItem = { id: string; productId: string; orderId: string; orderLineId: string; authorName: string; optionColor: string; optionSize: string; rating: number; fit: ReviewFit; heightCm: number | null; weightKg: number | null; content: string; images: string[]; helpfulCount: number; helpfulByMe: boolean; createdAt: string; updatedAt: string }
+export type ReviewSummary = { averageRating: number; totalCount: number; photoCount: number; fitDistribution: { small: number; trueToSize: number; large: number }; recentPhotos: ReviewPhoto[] }
 export type RestockAlert = { optionId: string; productId: string; name: string; color: string; size: string; available: number }
 
 export type Destination = { recipient: string; phone: string; postcode: string; address: string; detail: string; memo: string }

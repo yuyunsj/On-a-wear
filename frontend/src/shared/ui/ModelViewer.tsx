@@ -35,7 +35,7 @@ export function ModelViewer({ src, alt, zoom }: { src: string; alt: string; zoom
   if (failed) return null
 
   return createElement('model-viewer', {
-    ref: setElement,
+    ref: (node: HTMLElement | null) => { setElement(node); if (node) node.setAttribute('src', src) },
     src,
     alt,
     'auto-rotate': '',

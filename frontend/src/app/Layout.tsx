@@ -4,6 +4,7 @@ import { useMe } from '../features/auth/api'
 import { useCart } from '../features/cart/api'
 import { BagIcon, HeartIcon, UserIcon } from '../shared/ui/icons'
 import { CategoryMenu } from './CategoryMenu'
+import { ToastProvider } from '../shared/ui/Toast'
 import { useHideOnScroll } from './useHideOnScroll'
 
 export function Layout() {
@@ -23,10 +24,11 @@ export function Layout() {
   }
 
   return (
+    <ToastProvider>
     <div className="flex min-h-screen flex-col">
       <header
         data-hidden={hidden}
-        className="sticky top-0 z-20 border-b border-neutral-200 bg-white transition-transform duration-300 has-[input:focus]:translate-y-0 has-[a:focus-visible]:translate-y-0 has-[button:focus-visible]:translate-y-0 data-[hidden=true]:-translate-y-full motion-reduce:transition-none"
+        className="sticky top-0 z-20 border-b border-[#E8E5DF] bg-[#FAF9F6]/85 backdrop-blur-md transition-transform duration-300 has-[input:focus]:translate-y-0 has-[a:focus-visible]:translate-y-0 has-[button:focus-visible]:translate-y-0 data-[hidden=true]:-translate-y-full motion-reduce:transition-none"
       >
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-3">
           {isHome ? <div /> : <CategoryMenu open={menuOpen} onOpenChange={setMenuOpen} />}
@@ -58,13 +60,14 @@ export function Layout() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         <Outlet />
       </main>
-      <footer className="border-t border-neutral-200">
-        <div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-6 text-xs text-neutral-500">
-          <Link to="/support">고객지원</Link>
-          <Link to="/terms">이용약관</Link>
-          <Link to="/privacy">개인정보 처리방침</Link>
+      <footer className="border-t border-[#E8E5DF]">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm text-[#73706A] md:grid-cols-3">
+          <div><p className="font-display text-lg font-semibold text-[#141413]">On-a-wear</p><p className="mt-2 text-xs">Digital Fitting Atelier — 360° 입체와 실측으로 확인하고 입는 컨템포러리 웨어</p></div>
+          <div><p className="font-semibold text-[#141413]">고객센터</p><p className="mt-2">평일 10:00–17:00<br />support@onawear.test</p></div>
+          <div className="flex flex-wrap content-start gap-x-4 gap-y-2"><Link to="/support">고객지원</Link><Link to="/terms">이용약관</Link><Link to="/privacy">개인정보 처리방침</Link><Link to="/admin/login" className="text-xs">관리자</Link></div>
         </div>
       </footer>
     </div>
+    </ToastProvider>
   )
 }

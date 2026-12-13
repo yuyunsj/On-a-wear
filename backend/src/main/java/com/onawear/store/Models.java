@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -312,6 +313,40 @@ final class Models {
         public int attempts;
         public String lastError;
         public int referenceVersion;
+    }
+
+    @Document("reviews")
+    static final class Review extends Entity {
+        public String productId;
+        public String orderId;
+        public String orderLineId;
+        public String customerId;
+        public String authorName;
+        public String optionColor;
+        public String optionSize;
+        public int rating;
+        public String fit;
+        public Integer heightCm;
+        public Integer weightKg;
+        public String content;
+        public List<String> images = List.of();
+        public boolean hasPhotos;
+        public Set<String> helpfulUserIds = new java.util.HashSet<>();
+        public int helpfulCount;
+        public Instant updatedAt = Instant.now();
+    }
+
+    @Document("addresses")
+    static final class Address extends Entity {
+        public String customerId;
+        public String label;
+        public String recipient;
+        public String phone;
+        public String postalCode;
+        public String address1;
+        public String address2;
+        public boolean isDefault;
+        public Instant updatedAt = Instant.now();
     }
 
     @Document("demo_transactions")

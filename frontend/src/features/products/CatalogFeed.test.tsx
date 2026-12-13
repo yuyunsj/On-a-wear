@@ -17,7 +17,7 @@ test('12개씩 이어 붙이고 끝나면 알려준다', async () => {
   await waitFor(async () => expect(await cards()).toHaveLength(24))
   await userEvent.click(await more())
   expect(await screen.findByText('모든 상품을 다 봤어요')).toBeInTheDocument()
-  expect(await cards()).toHaveLength(29)
+  expect(await cards()).toHaveLength(34)
   expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
 })
 

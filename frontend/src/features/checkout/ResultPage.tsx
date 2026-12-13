@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { Retry } from '../../shared/ui/Retry'
 import { won } from '../../shared/won'
+import { CheckoutSteps } from '../../shared/ui/CheckoutSteps'
 import { useOrder } from '../mypage/api'
 import { usePaymentStatus } from './api'
 import { Message, primary } from './Message'
@@ -46,7 +47,7 @@ export function ResultPage() {
   }
   const { status, orderId, amount, retryable, provider } = payment.data
 
-  if (status === 'APPROVED' && orderId) return <Completed orderId={orderId} amount={amount} />
+  if (status === 'APPROVED' && orderId) return <><CheckoutSteps current={3} /><Completed orderId={orderId} amount={amount} /></>
   if (status === 'EXPIRED') {
     return (
       <Message title="주문 시간이 지났어요">

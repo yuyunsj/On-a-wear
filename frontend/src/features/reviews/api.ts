@@ -1,0 +1,13 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, apiUpload } from '../../shared/api/client'
+import type { ReviewFit, ReviewItem, ReviewSummary } from '../../shared/api/types'
+export const useReviewSummary = (id: string) => useQuery({ queryKey: ['reviews','summary',id], queryFn: ({signal}) => api<ReviewSummary>(`/api/products/${id}/reviews/summary`, {signal}) })
+export const useProductReviews = (id: string, params: {photoOnly?: boolean; color?: string; size?: string; sort?: string; page?: number; pageSize?: number}) => useQuery({ queryKey: ['reviews', id, params], queryFn: ({signal}) => api<{items: ReviewItem[]; total:number; page:number; pageSize:number}>(`/api/products/${id}/reviews?${new URLSearchParams(Object.entries(params).filter(([,v]) => v !== undefined && v !== '').map(([k,v]) => [k, String(v)]))}`, {signal}) })
+export const useMyReviews = () => useQuery({ queryKey: ['my','reviews'], queryFn: () => api<{items: ReviewItem[]}>('/api/me/reviews') })
+export const useUploadReviewImage = () => useMutation({ mutationFn: (file: File) => { const form = new FormData(); form.append('file', file); return apiUpload<{url:string}>('/api/me/review-images', form) } })
+const invalidate = (client: ReturnType<typeof useQueryClient>, id?: string) => { client.invalidateQueries({queryKey:['my','reviews']}); if (id) { client.invalidateQueries({queryKey:['reviews',id]}); client.invalidateQueries({queryKey:['reviews','summary',id]}) } }
+type Input = { rating:number; fit:ReviewFit; heightCm?:number; weightKg?:number; content:string; images:string[] }
+export const useCreateReview = () => { const client=useQueryClient(); return useMutation({ mutationFn: ({orderId,...body}: Input & {orderId:string; orderLineId:string}) => api<ReviewItem>(`/api/me/orders/${orderId}/reviews`, {method:'POST',body}), onSuccess: () => invalidate(client) }) }
+export const useUpdateReview = () => { const client=useQueryClient(); return useMutation({ mutationFn: ({id,...body}: Input & {id:string}) => api<ReviewItem>(`/api/me/reviews/${id}`, {method:'PATCH',body}), onSuccess: () => invalidate(client) }) }
+export const useDeleteReview = () => { const client=useQueryClient(); return useMutation({ mutationFn: (id:string) => api<void>(`/api/me/reviews/${id}`, {method:'DELETE'}), onSuccess: () => invalidate(client) }) }
+export const useToggleHelpful = () => { const client=useQueryClient(); return useMutation({ mutationFn: (id:string) => api<{helpful:boolean;helpfulCount:number}>(`/api/reviews/${id}/helpful`, {method:'POST'}), onSuccess: () => client.invalidateQueries({queryKey:['reviews']}) }) }

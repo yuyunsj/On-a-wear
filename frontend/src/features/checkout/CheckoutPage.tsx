@@ -8,6 +8,7 @@ import type { Checkout, PaymentView } from '../../shared/api/types'
 import { buttonClass, Field } from '../../shared/ui/Field'
 import { Retry } from '../../shared/ui/Retry'
 import { won } from '../../shared/won'
+import { CheckoutSteps } from '../../shared/ui/CheckoutSteps'
 import { saveShipping, startPayment, useCheckout, usePaymentStatus } from './api'
 import { Message, primary } from './Message'
 import { type CheckoutForm, checkoutSchema } from './schema'
@@ -95,6 +96,8 @@ function OrderForm({ checkout }: { checkout: Checkout }) {
   ]
 
   return (
+    <>
+      <CheckoutSteps current={1} />
     <form noValidate onSubmit={handleSubmit(pay)} className="mx-auto max-w-lg space-y-8">
       <h1 className="text-xl font-semibold">주문·결제</h1>
       <section>
@@ -151,5 +154,6 @@ function OrderForm({ checkout }: { checkout: Checkout }) {
         <button type="submit" className={buttonClass} disabled={isSubmitting}>{won(total)} 결제하기</button>
       </div>
     </form>
+    </>
   )
 }
