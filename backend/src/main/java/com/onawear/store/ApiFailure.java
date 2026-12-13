@@ -49,6 +49,10 @@ final class ApiFailure extends RuntimeException {
         return new ApiFailure(HttpStatus.SERVICE_UNAVAILABLE, code, message, null);
     }
 
+    static ApiFailure tooManyRequests(String message) {
+        return new ApiFailure(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", message, null);
+    }
+
     static String required(String value, int max, String field) {
         String trimmed = value == null ? "" : value.trim();
         if (trimmed.isEmpty() || trimmed.length() > max) {

@@ -3,17 +3,36 @@ import { createElement, useEffect, useState } from 'react'
 export function ModelViewer({ src, alt, zoom }: { src: string; alt: string; zoom?: boolean }) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    import('@google/model-viewer')
+    let active = true
+    import('@google/model-viewer').catch(() => {
+      if (active) setFailed(true)
+    })
+    return () => {
+      active = false
+    }
   }, [])
+
+  useEffect(() => {
+    setLoaded(false)
+    setFailed(false)
+  }, [src])
 
   useEffect(() => {
     if (!element) return
     const show = () => setLoaded(true)
+    const fail = () => setFailed(true)
     element.addEventListener('load', show)
-    return () => element.removeEventListener('load', show)
+    element.addEventListener('error', fail)
+    return () => {
+      element.removeEventListener('load', show)
+      element.removeEventListener('error', fail)
+    }
   }, [element])
+
+  if (failed) return null
 
   return createElement('model-viewer', {
     ref: setElement,

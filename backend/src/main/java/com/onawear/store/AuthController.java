@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
@@ -45,13 +46,16 @@ class AuthController {
     private final CartService carts;
     private final StoreSettings settings;
     private final PasswordEncoder encoder;
+    private final RateLimiter rateLimiter;
     private final String missingPasswordHash;
 
-    AuthController(Store store, CartService carts, StoreSettings settings, PasswordEncoder encoder) {
+    AuthController(Store store, CartService carts, StoreSettings settings, PasswordEncoder encoder,
+            RateLimiter rateLimiter) {
         this.store = store;
         this.carts = carts;
         this.settings = settings;
         this.encoder = encoder;
+        this.rateLimiter = rateLimiter;
         this.missingPasswordHash = encoder.encode(newToken());
     }
 
@@ -93,9 +97,13 @@ class AuthController {
 
     @PostMapping("/auth/login")
     LoginResult login(@RequestBody Credentials input, HttpServletRequest request) {
+        String normalizedEmail = email(input.email());
+        if (!rateLimiter.allow("login:" + request.getRemoteAddr() + ":" + normalizedEmail, 10, Duration.ofMinutes(5))) {
+            throw tooManyRequests("요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.");
+        }
         StoreIdentity current = identity(request);
         if (current != null && !current.role().equals("CUSTOMER")) throw unauthorized();
-        Customer customer = store.first(Customer.class, Criteria.where("email").is(email(input.email())));
+        Customer customer = store.first(Customer.class, Criteria.where("email").is(normalizedEmail));
         boolean valid = matches(input.password(), customer == null ? missingPasswordHash : customer.passwordHash);
         if (customer == null || !customer.active || !valid || (current != null && !current.id().equals(customer.id))) {
             throw unauthorized();
@@ -119,8 +127,11 @@ class AuthController {
 
     @PostMapping("/auth/password-reset-requests")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    Map<String, String> requestReset(@RequestBody ResetRequest input) {
+    Map<String, String> requestReset(@RequestBody ResetRequest input, HttpServletRequest request) {
         String address = email(input.email());
+        if (!rateLimiter.allow("reset:" + request.getRemoteAddr() + ":" + address, 5, Duration.ofMinutes(10))) {
+            throw tooManyRequests("요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.");
+        }
         String token = newToken();
         store.atomic(() -> {
             Customer customer = store.first(Customer.class, Criteria.where("email").is(address));
@@ -213,11 +224,18 @@ class AuthController {
     @PostMapping("/admin/auth/login")
     @ResponseStatus(HttpStatus.ACCEPTED)
     Map<String, Boolean> adminLogin(@RequestBody Credentials input, HttpServletRequest request) {
+        String normalizedEmail = email(input.email());
+        if (!rateLimiter.allow("admin-login:" + request.getRemoteAddr() + ":" + normalizedEmail, 10, Duration.ofMinutes(5))) {
+            throw tooManyRequests("요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.");
+        }
         HttpSession session = request.getSession();
         session.removeAttribute(MFA);
-        Admin admin = store.first(Admin.class, Criteria.where("email").is(email(input.email())));
+        Admin admin = store.first(Admin.class, Criteria.where("email").is(normalizedEmail));
         boolean valid = matches(input.password(), admin == null ? missingPasswordHash : admin.passwordHash);
-        if (admin == null || !admin.active || !valid) throw unauthorized();
+        if (admin == null || !admin.active || !valid) {
+            auditAdminFailure(request, admin == null ? normalizedEmail : admin.id, "LOGIN_FAILED");
+            throw unauthorized();
+        }
         request.changeSessionId();
         session.setAttribute(MFA, new MfaChallenge(admin.id, admin.sessionVersion, Instant.now().plusSeconds(180), 5));
         return Map.of("mfaRequired", true);
@@ -226,21 +244,39 @@ class AuthController {
     @PostMapping("/admin/auth/mfa/verify")
     Map<String, String> verify(@RequestBody MfaInput input, HttpServletRequest request) {
         HttpSession session = request.getSession(false);
-        if (session == null || !(session.getAttribute(MFA) instanceof MfaChallenge challenge)
-                || challenge.remainingTries() < 1 || !challenge.expiresAt().isAfter(Instant.now())) throw unauthorized();
+        MfaChallenge challenge = session != null && session.getAttribute(MFA) instanceof MfaChallenge value ? value : null;
+        String adminId = challenge == null ? request.getRequestedSessionId() : challenge.adminId();
+        if (!rateLimiter.allow("admin-mfa:" + request.getRemoteAddr() + ":" + adminId, 10, Duration.ofMinutes(5))) {
+            throw tooManyRequests("요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        if (challenge == null || challenge.remainingTries() < 1 || !challenge.expiresAt().isAfter(Instant.now())) {
+            auditAdminFailure(request, adminId, "MFA_FAILED");
+            throw unauthorized();
+        }
         session.setAttribute(MFA, new MfaChallenge(challenge.adminId(), challenge.sessionVersion(), challenge.expiresAt(),
                 challenge.remainingTries() - 1));
-        Admin admin = store.atomic(() -> {
-            Admin account = store.require(Admin.class, challenge.adminId());
-            if (!account.active || account.sessionVersion != challenge.sessionVersion()) throw unauthorized();
-            long step = Totp.verify(account.totpSecret, input.code(), Instant.now().getEpochSecond());
-            if (step < 0 || account.lastTotpStep >= step) throw unauthorized();
-            account.lastTotpStep = step;
-            return store.save(account);
-        });
+        Admin admin;
+        try {
+            admin = store.atomic(() -> {
+                Admin account = store.require(Admin.class, challenge.adminId());
+                if (!account.active || account.sessionVersion != challenge.sessionVersion()) throw unauthorized();
+                long step = Totp.verify(account.totpSecret, input.code(), Instant.now().getEpochSecond());
+                if (step < 0 || account.lastTotpStep >= step) throw unauthorized();
+                account.lastTotpStep = step;
+                return store.save(account);
+            });
+        } catch (ApiFailure failure) {
+            auditAdminFailure(request, challenge.adminId(), "MFA_FAILED");
+            throw failure;
+        }
         session.removeAttribute(MFA);
         authenticate(request, new StoreIdentity(admin.id, "ADMIN", admin.sessionVersion));
         return Map.of("redirect", "/admin/orders");
+    }
+
+    private void auditAdminFailure(HttpServletRequest request, String subject, String reason) {
+        store.audit("ADMIN_AUTH", subject == null ? "unknown" : subject,
+                request.getRemoteAddr(), null, null, reason, "");
     }
 
     private boolean matches(String raw, String hash) {

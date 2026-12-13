@@ -19,6 +19,8 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static com.onawear.store.Models.*;
 
@@ -32,6 +34,7 @@ class MongoConfiguration {
 
 @Component
 class Store {
+    private static final Logger log = LoggerFactory.getLogger(Store.class);
     final MongoTemplate mongo;
     private final TransactionTemplate transaction;
 
@@ -96,6 +99,8 @@ class Store {
                 if (attempt >= 5 || !transientTransaction(failure)) {
                     throw failure;
                 }
+                log.warn("Mongo transaction retry attempt={} exception={} message={}",
+                        attempt + 1, failure.getClass().getName(), failure.getMessage());
             }
         }
     }

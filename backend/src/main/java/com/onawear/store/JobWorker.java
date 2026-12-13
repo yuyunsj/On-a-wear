@@ -13,11 +13,14 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static com.onawear.store.Models.*;
 
 @Component
 class JobWorker {
+    private static final Logger log = LoggerFactory.getLogger(JobWorker.class);
     private final Store store;
     private final CheckoutService checkout;
     private final RequestService requests;
@@ -51,6 +54,9 @@ class JobWorker {
                 };
                 update(job, done, null);
             } catch (Exception failure) {
+                log.error("Job failed id={} type={} targetId={} attempts={} exception={} message={}",
+                        job.id, job.type, job.subjectId, job.attempts,
+                        failure.getClass().getName(), failure.getMessage(), failure);
                 update(job, false, failure.getClass().getSimpleName());
             }
         }
@@ -91,10 +97,14 @@ class JobWorker {
         if (done) {
             update.set("status", "DONE").unset("lastError").unset("recipient").unset("message");
         } else if (job.type.equals("EMAIL") && job.attempts >= 8) {
+            log.error("Job dead-letter exhausted id={} type={} targetId={} attempts={} error={}",
+                    job.id, job.type, job.subjectId, job.attempts, error);
             update.set("status", "FAILED").set("lastError", error);
             if (job.id.startsWith("reset:")) update.unset("recipient").unset("message");
         } else {
             long delay = job.type.equals("PAYMENT") ? 10 : Math.min(300, 2L << Math.min(job.attempts, 8));
+            log.warn("Job retry scheduled id={} type={} targetId={} attempts={} nextDelaySeconds={} error={}",
+                    job.id, job.type, job.subjectId, job.attempts, delay, error);
             update.set("status", "READY").set("lastError", error).set("nextRun", Instant.now().plusSeconds(delay));
         }
         Query query = Query.query(Criteria.where("_id").is(job.id).and("leaseId").is(job.leaseId));

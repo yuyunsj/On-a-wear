@@ -42,3 +42,11 @@ test('홈에서는 분류 탭이 있으므로 헤더의 카테고리 버튼을 �
   expect(await screen.findByRole('navigation', { name: '카테고리 바로가기' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '카테고리' })).not.toBeInTheDocument()
 })
+
+test('미인증이면 장바구니를 조회하지 않는다', async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 401 }))
+  vi.stubGlobal('fetch', fetch)
+  renderAt('/')
+  await screen.findByRole('navigation', { name: '카테고리 바로가기' })
+  expect(fetch.mock.calls.map(([path]) => path)).not.toContain('/api/cart')
+})

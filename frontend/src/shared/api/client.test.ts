@@ -31,9 +31,14 @@ test('204는 undefined', async () => {
   await expect(api('/api/x')).resolves.toBeUndefined()
 })
 
-test('HTML 502도 ApiError가 된다', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>', { status: 502 })))
-  await expect(api('/api/x')).rejects.toMatchObject({ status: 502, code: 'UNKNOWN' })
+ test('HTML 502도 ApiError가 된다', async () => {
+   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>', { status: 502 })))
+   await expect(api('/api/x')).rejects.toMatchObject({ status: 502, code: 'UNKNOWN', message: '서버 오류가 발생했습니다' })
+ })
+ 
+test('200 non-JSON 응답은 INVALID_RESPONSE가 된다', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>', { status: 200 })))
+  await expect(api('/api/x')).rejects.toMatchObject({ status: 200, code: 'INVALID_RESPONSE' })
 })
 
 test('연결 실패는 status 0', async () => {

@@ -28,12 +28,27 @@ export function useUpdateProfile() {
   })
 }
 
-export const useLogout = () => useMutation({ mutationFn: () => api<void>('/api/auth/logout', { method: 'POST' }) })
+export const useLogout = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<void>('/api/auth/logout', { method: 'POST' }),
+    onSuccess: () => {
+      client.setQueryData(['me'], null)
+      client.removeQueries({ queryKey: ['my'] })
+      client.removeQueries({ queryKey: ['cart'] })
+    },
+  })
+}
 
 export function useDeactivate() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (body: { password: string }) => api<void>('/api/me', { method: 'DELETE', body }),
+    onSuccess: () => {
+      client.setQueryData(['me'], null)
+      client.removeQueries({ queryKey: ['my'] })
+      client.removeQueries({ queryKey: ['cart'] })
+    },
     onError: () => client.invalidateQueries({ queryKey: ['me'] }),
   })
 }

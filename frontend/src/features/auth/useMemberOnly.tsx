@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import { buttonClass } from '../../shared/ui/Field'
@@ -31,12 +31,22 @@ function LoginPrompt({ onClose }: { onClose: () => void }) {
 export function useMemberOnly() {
   const { data: me } = useMe()
   const [open, setOpen] = useState(false)
+  const pending = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    if (me === undefined || !pending.current) return
+    const action = pending.current
+    pending.current = null
+    if (me) action()
+    else setOpen(true)
+  }, [me])
 
   return {
     me,
     run(action: () => void) {
       if (me) action()
       else if (me === null) setOpen(true)
+      else pending.current = action
     },
     prompt: open && !me ? <LoginPrompt onClose={() => setOpen(false)} /> : null,
   }

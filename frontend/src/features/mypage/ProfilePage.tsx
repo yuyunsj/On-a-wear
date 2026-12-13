@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
@@ -21,7 +20,6 @@ export function ProfilePage() {
 
 function ProfileForms({ me }: { me: Profile }) {
   const navigate = useNavigate()
-  const client = useQueryClient()
   const update = useUpdateProfile()
   const logout = useLogout()
   const deactivate = useDeactivate()
@@ -30,9 +28,6 @@ function ProfileForms({ me }: { me: Profile }) {
 
   async function goHome() {
     await navigate('/', { flushSync: true })
-    client.setQueryData(['me'], null)
-    client.removeQueries({ queryKey: ['my'] })
-    client.resetQueries({ queryKey: ['cart'] })
   }
 
   const wrongPassword = deactivate.error instanceof ApiError && deactivate.error.status === 401

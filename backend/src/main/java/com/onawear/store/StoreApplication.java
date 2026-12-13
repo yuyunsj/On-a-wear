@@ -1,5 +1,7 @@
 package com.onawear.store;
 
+import java.net.URI;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -23,6 +25,19 @@ record StoreSettings(
         int recommendationDays, int recommendationLimit, boolean demoPayment
 ) {
     StoreSettings {
+        if (publicUrl == null || mailFrom == null || imageDirectory == null
+                || publicUrl.isBlank() || mailFrom.isBlank() || imageDirectory.isBlank()) {
+            throw new IllegalArgumentException("Store URL, mail sender, and image directory are required");
+        }
+        try {
+            URI uri = URI.create(publicUrl.trim());
+            if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    || uri.getHost() == null || uri.getHost().isBlank()) {
+                throw new IllegalArgumentException("store.public-url must be an http(s) URL");
+            }
+        } catch (IllegalArgumentException failure) {
+            throw new IllegalArgumentException("store.public-url must be an http(s) URL", failure);
+        }
         if (shippingFee < 0 || returnFee < 0 || returnDays < 1 || checkoutMinutes < 1 || resetMinutes < 1
                 || recommendationDays < 1 || recommendationLimit < 1) {
             throw new IllegalArgumentException("Invalid store policy");
